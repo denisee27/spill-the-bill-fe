@@ -1,56 +1,30 @@
-import { Navigate, Outlet } from 'react-router-dom';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../../features/auth/hooks/useAuth';
-import LoadingSpinner from '../../shared/components/LoadingSpinner';
+import { AdminShellSkeleton, AppShellSkeleton, PageSkeleton } from '../../shared/ui';
 
-/**
- * Route guard for authenticated users.
- */
+/** Signed-in users only. Others go home with the login modal open and come back after. */
 export function ProtectedRoute() {
   const { isAuthenticated, isLoading } = useAuth();
-
-  if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <LoadingSpinner size="lg" />
-      </div>
-    );
-  }
-
+  const location = useLocation();
+  if (isLoading) return <PageSkeleton />;
   if (!isAuthenticated) {
-    return <Navigate to="/home" replace />;
+    sessionStorage.setItem('auth_redirect', location.pathname + location.search);
+    return <Navigate to="/?login=1" replace />;
   }
-
   return <Outlet />;
 }
 
-/**
- * Redirects admin users away from user-facing pages to the admin dashboard.
- */
+/** Superadmins use the admin panel only; send them there from shopper pages. */
 export function AdminRedirect({ children }) {
   const { isAdmin, isLoading } = useAuth();
-
-  if (isLoading) return null;
-  if (isAdmin) return <Navigate to="/admin/dashboard" replace />;
-  return children;
+  if (isLoading) return <AppShellSkeleton />;
+  if (isAdmin) return <Navigate to="/admin" replace />;
+  return children ?? <Outlet />;
 }
 
-/**
- * Route guard for admin users.
- */
 export function AdminRoute() {
   const { isAuthenticated, isAdmin, isLoading } = useAuth();
-
-  if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <LoadingSpinner size="lg" />
-      </div>
-    );
-  }
-
-  if (!isAuthenticated || !isAdmin) {
-    return <Navigate to="/home" replace />;
-  }
-
+  if (isLoading) return <AdminShellSkeleton />;
+  if (!isAuthenticated || !isAdmin) return <Navigate to="/" replace />;
   return <Outlet />;
 }

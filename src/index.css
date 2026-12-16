@@ -4,35 +4,96 @@
 
 @layer base {
   html {
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    @apply font-sans;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
-
   body {
-    @apply bg-white text-dark-900;
+    @apply bg-white text-ink;
   }
-
   * {
     box-sizing: border-box;
   }
+  h1, h2, h3 {
+    @apply font-display tracking-tight;
+  }
+  :focus-visible {
+    @apply outline-none ring-2 ring-ink ring-offset-2;
+  }
+}
+
+@layer components {
+  /* Buttons */
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-all duration-150 select-none active:scale-[.97] disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap; }
+  .btn-sm { @apply px-3.5 py-1.5 text-xs; }
+  .btn-md { @apply px-5 py-2.5 text-sm; }
+  .btn-lg { @apply px-6 py-3.5 text-base; }
+  .btn-primary { @apply bg-ink text-white hover:bg-black; }
+  .btn-brand { @apply bg-brand-600 text-white hover:bg-brand-700; }
+  .btn-lime { @apply bg-lime text-ink hover:brightness-95; }
+  .btn-outline { @apply border-2 border-ink text-ink bg-white hover:bg-ink hover:text-white; }
+  .btn-ghost { @apply text-ink hover:bg-dark-100; }
+  .btn-danger { @apply bg-red-600 text-white hover:bg-red-700; }
+  .btn-pop { @apply shadow-pop hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[6px_6px_0_0_#0b0b0f] active:translate-x-0 active:translate-y-0 active:shadow-pop-sm; }
+
+  /* Forms */
+  .label { @apply block text-xs font-bold uppercase tracking-wide text-dark-600 mb-1.5; }
+  .input { @apply w-full rounded-2xl border-2 border-dark-200 bg-white px-4 py-2.5 text-sm text-ink placeholder:text-dark-400 transition-colors focus:border-ink focus:outline-none focus:ring-0 disabled:bg-dark-50 disabled:text-dark-500; }
+  .input-error { @apply border-red-500 focus:border-red-600; }
+  .hint { @apply mt-1 text-xs text-dark-500; }
+  .error-text { @apply mt-1 text-xs font-medium text-red-600; }
+
+  /* Surfaces */
+  .card { @apply rounded-3xl border-2 border-dark-100 bg-white; }
+  .card-pop { @apply rounded-3xl border-2 border-ink bg-white shadow-pop; }
+  .chip { @apply inline-flex items-center gap-1.5 rounded-full border-2 border-dark-200 bg-white px-3.5 py-1.5 text-sm font-semibold text-ink transition-colors hover:border-ink; }
+  .chip-active { @apply border-ink bg-ink text-white hover:border-ink; }
+  .pill { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide; }
+  .sticker { @apply inline-flex items-center rounded-full border-2 border-ink px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide shadow-pop-sm; }
+  .page { @apply mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8; }
+  .h-display { @apply font-display font-extrabold tracking-tight; }
+  .link { @apply font-semibold underline decoration-2 underline-offset-2 hover:decoration-brand-600; }
+}
+
+@layer components {
+  /* Loading placeholder: light grey block with a highlight sweeping across. */
+  .skeleton {
+    @apply relative overflow-hidden bg-dark-100;
+  }
+  .skeleton::after {
+    content: '';
+    @apply absolute inset-0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.65), transparent);
+    animation: shimmer 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes shimmer {
+  100% { transform: translateX(100%); }
 }
 
 @layer utilities {
   .scrollbar-hide::-webkit-scrollbar { display: none; }
   .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+  .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+}
 
-  .line-clamp-1 {
-    overflow: hidden;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 1;
-  }
+/* react-hot-toast slides stacked toasts with an inline 230ms overshoot transition;
+   use a longer ease-out-expo so the stack glides when one appears or leaves. */
+.pop-toaster > div {
+  transition: transform 450ms cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
 
-  .line-clamp-2 {
-    overflow: hidden;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
+}
+
+@media print {
+  .no-print { display: none !important; }
 }

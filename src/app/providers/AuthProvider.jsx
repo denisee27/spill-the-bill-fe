@@ -73,8 +73,22 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
+  /** Re-read the session user (after profile, username, avatar or seller changes). */
+  const refreshUser = useCallback(async () => {
+    try {
+      const data = await authService.getMe();
+      const userData = data?.data || data?.user || data;
+      setUser(userData?.id ? userData : null);
+      return userData;
+    } catch {
+      return null;
+    }
+  }, []);
+
   const value = {
     user,
+    isSeller: Boolean(user?.isSeller),
+    refreshUser,
     isAuthenticated: Boolean(user),
     isAdmin: user?.role === 'ADMIN',
     isLoading,

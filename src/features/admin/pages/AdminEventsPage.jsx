@@ -364,7 +364,7 @@ export function AdminEventsPage() {
 
         {/* ── INFO TAB ── */}
         {activeTab === 'info' && (
-          <form onSubmit={handleSubmit((d) => saveMutation.mutate(d))} className="space-y-4">
+          <form noValidate onSubmit={handleSubmit((d) => saveMutation.mutate(d))} className="space-y-4">
             <Input
               label="Name"
               required

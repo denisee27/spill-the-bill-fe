@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ShoppingCart, Play } from 'lucide-react';
+import { ShoppingCart, Play, Star } from 'lucide-react';
 import { imageUrl, formatCurrency } from '../../../shared/utils/format';
 import { ProductBadge } from './ProductBadge';
 import { ConditionBadge } from '../../../shared/components/ConditionBadge';
@@ -124,6 +124,12 @@ export function ProductCard({ product, onAddToCart, onRequireAuth }) {
             <span className="text-xs text-orange-600 font-semibold">Only {product.stock} left!</span>
           )}
         </div>
+        {(product._count?.reviews ?? 0) > 0 && (
+          <div className="flex items-center gap-1 mt-1.5">
+            <Star size={11} className="text-amber-400 fill-amber-400" aria-hidden="true" />
+            <span className="text-[11px] text-dark-400">{product._count.reviews} ulasan</span>
+          </div>
+        )}
       </div>
     </Link>
   );

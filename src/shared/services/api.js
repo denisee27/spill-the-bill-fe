@@ -1,37 +1,23 @@
 import axios from 'axios';
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:3001/api/v1',
+  baseURL: import.meta.env.VITE_API_URL || '/api/v1',
   withCredentials: true,
-  headers: {
-    'Content-Type': 'application/json',
-  },
+  timeout: 60_000,
+  headers: { 'Content-Type': 'application/json' },
 });
 
-// Request interceptor — attach token from localStorage
-api.interceptors.request.use(
-  (config) => {
-    const token = localStorage.getItem('token');
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-    return config;
-  },
-  (error) => Promise.reject(error)
-);
+// Pages anyone can open without signing in.
+const PUBLIC_PATH = /^\/($|browse|c\/|p\/|u\/|products\/|about|help)/;
 
-// Response interceptor — handle 401 unauthorized
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    const isAuthEndpoint = error.config?.url?.includes('/auth/');
-
-    if (error.response?.status === 401 && !isAuthEndpoint) {
-      localStorage.removeItem('token');
-      localStorage.removeItem('user');
-      if (!window.location.pathname.match(/^\/?$/)) {
-        window.location.href = '/';
-      }
+    const url = error.config?.url ?? '';
+    const isAuthEndpoint = url.includes('/auth/');
+    if (error.response?.status === 401 && !isAuthEndpoint && !PUBLIC_PATH.test(window.location.pathname)) {
+      sessionStorage.setItem('auth_redirect', window.location.pathname + window.location.search);
+      window.location.href = '/?login=1';
     }
     return Promise.reject(error);
   }

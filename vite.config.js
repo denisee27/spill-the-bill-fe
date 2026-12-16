@@ -1,22 +1,18 @@
-import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+
+const API = process.env.VITE_DEV_API_TARGET || 'http://localhost:3001';
 
 export default defineConfig({
   plugins: [react()],
-  optimizeDeps: {
-    exclude: ['@imgly/background-removal'],
-  },
   server: {
-    headers: {
-      'Cross-Origin-Opener-Policy': 'same-origin',
-      'Cross-Origin-Embedder-Policy': 'require-corp',
-    },
     proxy: {
-      '/api': {
-        target: 'http://localhost:3001',
-        changeOrigin: true,
-        secure: false,
-      },
+      '/api': { target: API, changeOrigin: true, secure: false },
+      '/uploads': { target: API, changeOrigin: true, secure: false },
+      '/socket.io': { target: API, changeOrigin: true, ws: true },
     },
   },
-})
+  build: {
+    chunkSizeWarningLimit: 900,
+  },
+});

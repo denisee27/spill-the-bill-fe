@@ -75,7 +75,7 @@ export function AdminWhatsappPage() {
         {isLoading ? (
           <LoadingSpinner />
         ) : (
-          <form onSubmit={handleSubmit((d) => saveMutation.mutate(d))} className="space-y-4">
+          <form noValidate onSubmit={handleSubmit((d) => saveMutation.mutate(d))} className="space-y-4">
             <Input
               label="WhatsApp Phone Number"
               required

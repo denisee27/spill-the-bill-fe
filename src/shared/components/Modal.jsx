@@ -13,6 +13,7 @@ export function Modal({
   children,
   size = 'md',
   showClose = true,
+  sheet = false,
 }) {
   // Lock body scroll when modal is open
   useEffect(() => {
@@ -45,7 +46,11 @@ export function Modal({
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className={clsx(
+      'fixed inset-0 z-50 flex justify-center',
+      // Sheet: docked to the bottom edge on phones, centred like a normal dialog from sm up.
+      sheet ? 'items-end p-0 sm:items-center sm:p-4' : 'items-center p-4',
+    )}>
       {/* Backdrop */}
       <div
         className="absolute inset-0 bg-black/50 backdrop-blur-sm"
@@ -57,15 +62,16 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={title ? 'modal-title' : undefined}
         className={clsx(
-          'relative w-full bg-white rounded-2xl shadow-2xl z-10 max-h-[90vh] flex flex-col animate-fade-up',
+          'relative w-full bg-white shadow-2xl z-10 max-h-[90vh] flex flex-col animate-fade-up',
+          sheet ? 'rounded-t-3xl sm:rounded-3xl border-2 border-ink' : 'rounded-3xl border-2 border-ink',
           sizes[size]
         )}
       >
         {/* Header */}
         {(title || showClose) && (
-          <div className="flex items-center justify-between px-6 py-4 border-b border-dark-200">
+          <div className="flex items-center justify-between px-6 py-4 border-b-2 border-dark-100">
             {title && (
-              <h2 id="modal-title" className="text-lg font-semibold text-dark-900">{title}</h2>
+              <h2 id="modal-title" className="font-display text-xl font-extrabold text-ink">{title}</h2>
             )}
             {showClose && (
               <button

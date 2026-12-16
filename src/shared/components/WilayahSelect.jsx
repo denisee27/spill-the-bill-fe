@@ -4,10 +4,10 @@ import { ChevronDown } from 'lucide-react';
 import clsx from 'clsx';
 
 const selectClass = (disabled) => clsx(
-  'w-full appearance-none pl-3 pr-8 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-700 bg-white transition-colors',
+  'input appearance-none pr-9',
   disabled
-    ? 'opacity-50 cursor-not-allowed bg-dark-50 border-dark-200'
-    : 'border-dark-300 hover:border-dark-400 cursor-pointer'
+    ? 'opacity-60 cursor-not-allowed'
+    : 'cursor-pointer'
 );
 
 /**
@@ -39,8 +39,8 @@ export function WilayahSelect({ onChange, showDistrict = true, showVillage = tru
     <div className="space-y-3">
       {/* Province */}
       <div>
-        <label className="block text-xs font-medium text-dark-700 mb-1">
-          Provinsi {loading.provinces && <span className="text-dark-400">(memuat...)</span>}
+        <label className="label">
+          Province {loading.provinces && <span className="text-dark-400">(loading…)</span>}
         </label>
         <div className="relative">
           <select
@@ -49,7 +49,7 @@ export function WilayahSelect({ onChange, showDistrict = true, showVillage = tru
             className={selectClass(loading.provinces)}
             disabled={loading.provinces}
           >
-            <option value="">{loading.provinces ? 'Memuat...' : 'Pilih Provinsi'}</option>
+            <option value="">{loading.provinces ? 'Loading…' : 'Choose province'}</option>
             {provinces.map((p) => (
               <option key={p.id} value={p.id}>{p.name}</option>
             ))}
@@ -60,8 +60,8 @@ export function WilayahSelect({ onChange, showDistrict = true, showVillage = tru
 
       {/* Regency */}
       <div>
-        <label className="block text-xs font-medium text-dark-700 mb-1">
-          Kabupaten / Kota {loading.regencies && <span className="text-dark-400">(memuat...)</span>}
+        <label className="label">
+          City / regency {loading.regencies && <span className="text-dark-400">(loading…)</span>}
         </label>
         <div className="relative">
           <select
@@ -71,7 +71,7 @@ export function WilayahSelect({ onChange, showDistrict = true, showVillage = tru
             className={selectClass(!selectedProvince || loading.regencies)}
           >
             <option value="">
-              {!selectedProvince ? 'Pilih provinsi dulu' : loading.regencies ? 'Memuat...' : 'Pilih Kabupaten/Kota'}
+              {!selectedProvince ? 'Choose a province first' : loading.regencies ? 'Loading…' : 'Choose city / regency'}
             </option>
             {regencies.map((r) => (
               <option key={r.id} value={r.id}>{r.name}</option>
@@ -84,8 +84,8 @@ export function WilayahSelect({ onChange, showDistrict = true, showVillage = tru
       {/* District */}
       {showDistrict && (
         <div>
-          <label className="block text-xs font-medium text-dark-700 mb-1">
-            Kecamatan {loading.districts && <span className="text-dark-400">(memuat...)</span>}
+          <label className="label">
+            District {loading.districts && <span className="text-dark-400">(loading…)</span>}
           </label>
           <div className="relative">
             <select
@@ -95,7 +95,7 @@ export function WilayahSelect({ onChange, showDistrict = true, showVillage = tru
               className={selectClass(!selectedRegency || loading.districts)}
             >
               <option value="">
-                {!selectedRegency ? 'Pilih kabupaten dulu' : loading.districts ? 'Memuat...' : 'Pilih Kecamatan'}
+                {!selectedRegency ? 'Choose a city first' : loading.districts ? 'Loading…' : 'Choose district'}
               </option>
               {districts.map((d) => (
                 <option key={d.id} value={d.id}>{d.name}</option>
@@ -109,8 +109,8 @@ export function WilayahSelect({ onChange, showDistrict = true, showVillage = tru
       {/* Village */}
       {showVillage && (
         <div>
-          <label className="block text-xs font-medium text-dark-700 mb-1">
-            Kelurahan / Desa {loading.villages && <span className="text-dark-400">(memuat...)</span>}
+          <label className="label">
+            Village {loading.villages && <span className="text-dark-400">(loading…)</span>}
           </label>
           <div className="relative">
             <select
@@ -120,7 +120,7 @@ export function WilayahSelect({ onChange, showDistrict = true, showVillage = tru
               className={selectClass(!selectedDistrict || loading.villages)}
             >
               <option value="">
-                {!selectedDistrict ? 'Pilih kecamatan dulu' : loading.villages ? 'Memuat...' : 'Pilih Kelurahan/Desa'}
+                {!selectedDistrict ? 'Choose a district first' : loading.villages ? 'Loading…' : 'Choose village'}
               </option>
               {villages.map((v) => (
                 <option key={v.id} value={v.id}>{v.name}</option>

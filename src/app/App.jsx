@@ -1,107 +1,151 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { HelmetProvider } from 'react-helmet-async';
 import { AuthProvider } from './providers/AuthProvider';
+import { AuthModalProvider } from './providers/AuthModalProvider';
+import { RealtimeProvider } from './providers/RealtimeProvider';
 import { ProtectedRoute, AdminRoute, AdminRedirect } from './router/index';
+import { AppLayout } from './layout/AppLayout';
 import { ToastContainer } from '../shared/components/Toast';
-import LoadingSpinner from '../shared/components/LoadingSpinner';
+import { AppShellSkeleton } from '../shared/ui';
 
-// Pages — lazy loaded for code splitting
-const LandingPage = lazy(() => import('../pages/LandingPage'));
-const HomePage = lazy(() => import('../pages/HomePage'));
-const ProductDetailPage = lazy(() => import('../pages/ProductDetailPage'));
-const EventDetailPage = lazy(() => import('../pages/EventDetailPage'));
-const CartPage = lazy(() => import('../pages/CartPage'));
-const CheckoutPage = lazy(() => import('../pages/CheckoutPage'));
-const OrdersPage = lazy(() => import('../pages/OrdersPage'));
-const OrderDetailPage = lazy(() => import('../pages/OrderDetailPage'));
-const ProfilePage = lazy(() => import('../pages/ProfilePage'));
+const page = (loader) => lazy(loader);
 
-// Admin — lazy loaded separately (never needed by regular users)
-const AdminLayout = lazy(() => import('../features/admin/pages/AdminLayout').then((m) => ({ default: m.AdminLayout })));
-const AdminDashboardPage = lazy(() => import('../features/admin/pages/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage })));
-const AdminProductsPage = lazy(() => import('../features/admin/pages/AdminProductsPage').then((m) => ({ default: m.AdminProductsPage })));
-const AdminCategoriesPage = lazy(() => import('../features/admin/pages/AdminCategoriesPage').then((m) => ({ default: m.AdminCategoriesPage })));
-const AdminOrdersPage = lazy(() => import('../features/admin/pages/AdminOrdersPage').then((m) => ({ default: m.AdminOrdersPage })));
-const AdminOrderDetailPage = lazy(() => import('../features/admin/pages/AdminOrderDetailPage').then((m) => ({ default: m.AdminOrderDetailPage })));
-const AdminVouchersPage = lazy(() => import('../features/admin/pages/AdminVouchersPage').then((m) => ({ default: m.AdminVouchersPage })));
-const AdminEventsPage = lazy(() => import('../features/admin/pages/AdminEventsPage').then((m) => ({ default: m.AdminEventsPage })));
-const AdminMembersPage = lazy(() => import('../features/admin/pages/AdminMembersPage').then((m) => ({ default: m.AdminMembersPage })));
-const AdminUsersPage = lazy(() => import('../features/admin/pages/AdminUsersPage').then((m) => ({ default: m.AdminUsersPage })));
-const AdminUserDetailPage = lazy(() => import('../features/admin/pages/AdminUserDetailPage').then((m) => ({ default: m.AdminUserDetailPage })));
-const AdminWhatsappPage = lazy(() => import('../features/admin/pages/AdminWhatsappPage').then((m) => ({ default: m.AdminWhatsappPage })));
-const AdminOriginsPage = lazy(() => import('../features/admin/pages/AdminOriginsPage').then((m) => ({ default: m.AdminOriginsPage })));
-const AdminProductTypesPage = lazy(() => import('../features/admin/pages/AdminProductTypesPage').then((m) => ({ default: m.AdminProductTypesPage })));
+// Discover
+const HomePage = page(() => import('../features/discover/pages/HomePage'));
+const BrowsePage = page(() => import('../features/discover/pages/BrowsePage'));
+const ProductPage = page(() => import('../features/discover/pages/ProductPage'));
+const ProfilePage = page(() => import('../features/discover/pages/ProfilePage'));
+const FavoritesPage = page(() => import('../features/discover/pages/FavoritesPage'));
+// Selling & account
+const ListingFormPage = page(() => import('../features/selling/pages/ListingFormPage'));
+const MyShopPage = page(() => import('../features/selling/pages/MyShopPage'));
+const SellerSetupPage = page(() => import('../features/selling/pages/SellerSetupPage'));
+const WelcomePage = page(() => import('../features/account/pages/WelcomePage'));
+const SettingsPage = page(() => import('../features/account/pages/SettingsPage'));
+// Buying & orders
+const CartPage = page(() => import('../features/checkout/pages/CartPage'));
+const CheckoutPage = page(() => import('../features/checkout/pages/CheckoutPage'));
+const PaymentPage = page(() => import('../features/checkout/pages/PaymentPage'));
+const OrdersPage = page(() => import('../features/orders/pages/OrdersPage'));
+const OrderDetailPage = page(() => import('../features/orders/pages/OrderDetailPage'));
+const LabelPage = page(() => import('../features/orders/pages/LabelPage'));
+// Offers, cases, wallet, notifications
+const OffersPage = page(() => import('../features/offers/pages/OffersPage'));
+const OfferPage = page(() => import('../features/offers/pages/OfferPage'));
+const CasesPage = page(() => import('../features/cases/pages/CasesPage'));
+const CasePage = page(() => import('../features/cases/pages/CasePage'));
+const WalletPage = page(() => import('../features/wallet/pages/WalletPage'));
+const NotificationsPage = page(() => import('../features/notifications/pages/NotificationsPage'));
+// Superadmin
+const AdminLayout = page(() => import('../features/admin/pages/AdminLayout'));
+const AdminDashboardPage = page(() => import('../features/admin/pages/AdminDashboardPage'));
+const AdminCasesPage = page(() => import('../features/admin/pages/AdminCasesPage'));
+const AdminCasePage = page(() => import('../features/admin/pages/AdminCasePage'));
+const AdminWithdrawalsPage = page(() => import('../features/admin/pages/AdminWithdrawalsPage'));
+const AdminListingsPage = page(() => import('../features/admin/pages/AdminListingsPage'));
+const AdminUsersPage = page(() => import('../features/admin/pages/AdminUsersPage'));
+const AdminUserPage = page(() => import('../features/admin/pages/AdminUserPage'));
+const AdminOrdersPage = page(() => import('../features/admin/pages/AdminOrdersPage'));
+const AdminOrderPage = page(() => import('../features/admin/pages/AdminOrderPage'));
+const AdminTransactionsPage = page(() => import('../features/admin/pages/AdminTransactionsPage'));
+const AdminSettingsPage = page(() => import('../features/admin/pages/AdminSettingsPage'));
+const AdminCategoriesPage = page(() => import('../features/admin/pages/AdminCategoriesPage'));
 
 const queryClient = new QueryClient({
   defaultOptions: {
-    queries: {
-      retry: 1,
-      refetchOnWindowFocus: false,
-    },
+    queries: { retry: 1, refetchOnWindowFocus: true, staleTime: 20_000 },
   },
 });
 
-function PageLoader() {
-  return (
-    <div className="min-h-screen bg-dark-50 flex items-center justify-center">
-      <LoadingSpinner size="lg" />
-    </div>
-  );
+function LegacyProductRedirect() {
+  const { id } = useParams();
+  return <Navigate to={`/p/${id}`} replace />;
 }
 
 export function App() {
   return (
     <HelmetProvider>
-    <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <AuthProvider>
-          <ToastContainer />
-          <Suspense fallback={<PageLoader />}>
-            <Routes>
-              {/* Public */}
-              <Route path="/" element={<LandingPage />} />
-              <Route path="/home" element={<AdminRedirect><HomePage /></AdminRedirect>} />
-              <Route path="/products/:id" element={<AdminRedirect><ProductDetailPage /></AdminRedirect>} />
-              <Route path="/events/:id" element={<AdminRedirect><EventDetailPage /></AdminRedirect>} />
+      <QueryClientProvider client={queryClient}>
+        <BrowserRouter future={{ v7_startTransition: true }}>
+          <AuthProvider>
+            <RealtimeProvider>
+              <AuthModalProvider>
+                <ToastContainer />
+                <Suspense fallback={<AppShellSkeleton />}>
+                  <Routes>
+                    {/* Print-only, no chrome */}
+                    <Route element={<ProtectedRoute />}>
+                      <Route path="/sales/:id/label" element={<LabelPage />} />
+                    </Route>
 
-              {/* Protected (auth required) */}
-              <Route element={<ProtectedRoute />}>
-                <Route path="/cart" element={<CartPage />} />
-                <Route path="/checkout" element={<CheckoutPage />} />
-                <Route path="/orders" element={<OrdersPage />} />
-                <Route path="/orders/:id" element={<OrderDetailPage />} />
-                <Route path="/profile" element={<ProfilePage />} />
-              </Route>
+                    <Route element={<AdminRedirect />}>
+                      <Route element={<AppLayout />}>
+                        {/* Public */}
+                        <Route path="/" element={<HomePage />} />
+                        <Route path="/browse" element={<BrowsePage />} />
+                        <Route path="/c/:slug" element={<BrowsePage />} />
+                        <Route path="/p/:slug" element={<ProductPage />} />
+                        <Route path="/u/:username" element={<ProfilePage />} />
+                        <Route path="/products/:id" element={<LegacyProductRedirect />} />
+                        <Route path="/home" element={<Navigate to="/" replace />} />
 
-              {/* Admin (admin role required) */}
-              <Route element={<AdminRoute />}>
-                <Route path="/admin" element={<AdminLayout />}>
-                  <Route index element={<Navigate to="/admin/dashboard" replace />} />
-                  <Route path="dashboard" element={<AdminDashboardPage />} />
-                  <Route path="products" element={<AdminProductsPage />} />
-                  <Route path="categories" element={<AdminCategoriesPage />} />
-                  <Route path="orders" element={<AdminOrdersPage />} />
-                  <Route path="orders/:id" element={<AdminOrderDetailPage />} />
-                  <Route path="vouchers" element={<AdminVouchersPage />} />
-                  <Route path="members" element={<AdminMembersPage />} />
-                  <Route path="events" element={<AdminEventsPage />} />
-                  <Route path="origins" element={<AdminOriginsPage />} />
-                  <Route path="product-types" element={<AdminProductTypesPage />} />
-                  <Route path="users" element={<AdminUsersPage />} />
-                  <Route path="users/:id" element={<AdminUserDetailPage />} />
-                  <Route path="whatsapp" element={<AdminWhatsappPage />} />
-                </Route>
-              </Route>
+                        {/* Signed in */}
+                        <Route element={<ProtectedRoute />}>
+                          <Route path="/welcome" element={<WelcomePage />} />
+                          <Route path="/settings" element={<SettingsPage />} />
+                          <Route path="/settings/:tab" element={<SettingsPage />} />
+                          <Route path="/favorites" element={<FavoritesPage />} />
+                          <Route path="/sell" element={<MyShopPage />} />
+                          <Route path="/sell/setup" element={<SellerSetupPage />} />
+                          <Route path="/sell/new" element={<ListingFormPage />} />
+                          <Route path="/sell/:id/edit" element={<ListingFormPage />} />
+                          <Route path="/cart" element={<CartPage />} />
+                          <Route path="/checkout" element={<CheckoutPage />} />
+                          <Route path="/checkout/:id" element={<PaymentPage />} />
+                          <Route path="/orders" element={<OrdersPage role="buying" />} />
+                          <Route path="/orders/:id" element={<OrderDetailPage role="buying" />} />
+                          <Route path="/sales" element={<OrdersPage role="selling" />} />
+                          <Route path="/sales/:id" element={<OrderDetailPage role="selling" />} />
+                          <Route path="/offers" element={<OffersPage />} />
+                          <Route path="/offers/:id" element={<OfferPage />} />
+                          <Route path="/cases" element={<CasesPage />} />
+                          <Route path="/cases/:id" element={<CasePage />} />
+                          <Route path="/wallet" element={<WalletPage />} />
+                          <Route path="/notifications" element={<NotificationsPage />} />
+                          <Route path="/profile" element={<Navigate to="/settings" replace />} />
+                        </Route>
+                      </Route>
+                    </Route>
 
-              {/* Catch-all */}
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </Suspense>
-        </AuthProvider>
-      </BrowserRouter>
-    </QueryClientProvider>
+                    {/* Superadmin */}
+                    <Route element={<AdminRoute />}>
+                      <Route path="/admin" element={<AdminLayout />}>
+                        <Route index element={<AdminDashboardPage />} />
+                        <Route path="dashboard" element={<Navigate to="/admin" replace />} />
+                        <Route path="cases" element={<AdminCasesPage />} />
+                        <Route path="cases/:id" element={<AdminCasePage />} />
+                        <Route path="withdrawals" element={<AdminWithdrawalsPage />} />
+                        <Route path="listings" element={<AdminListingsPage />} />
+                        <Route path="users" element={<AdminUsersPage />} />
+                        <Route path="users/:id" element={<AdminUserPage />} />
+                        <Route path="orders" element={<AdminOrdersPage />} />
+                        <Route path="orders/:id" element={<AdminOrderPage />} />
+                        <Route path="transactions" element={<AdminTransactionsPage />} />
+                        <Route path="settings" element={<AdminSettingsPage />} />
+                        <Route path="categories" element={<AdminCategoriesPage />} />
+                      </Route>
+                    </Route>
+
+                    <Route path="*" element={<Navigate to="/" replace />} />
+                  </Routes>
+                </Suspense>
+              </AuthModalProvider>
+            </RealtimeProvider>
+          </AuthProvider>
+        </BrowserRouter>
+      </QueryClientProvider>
     </HelmetProvider>
   );
 }

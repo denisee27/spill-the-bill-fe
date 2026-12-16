@@ -76,7 +76,7 @@ export function AdminMembersPage() {
         {settingsLoading ? (
           <LoadingSpinner />
         ) : (
-          <form onSubmit={handleSubmit((d) => saveMutation.mutate(d))} className="space-y-5 max-w-lg">
+          <form noValidate onSubmit={handleSubmit((d) => saveMutation.mutate(d))} className="space-y-5 max-w-lg">
             <Input
               label="Minimum Total Belanja (IDR)"
               type="number"

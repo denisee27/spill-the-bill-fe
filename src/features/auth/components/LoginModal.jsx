@@ -12,7 +12,7 @@ const USER_ROLE = Object.freeze({ ADMIN: 'ADMIN', USER: 'USER' });
 const RESEND_COOLDOWN = 60;
 
 const inputCls =
-  'w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-red-700 focus:border-transparent transition-all bg-white placeholder-gray-400';
+  'w-full px-4 py-3 rounded-2xl border-2 border-dark-200 text-sm focus:outline-none focus:border-ink transition-colors bg-white placeholder-gray-400';
 
 function Field({ label, error, children }) {
   return (
@@ -39,7 +39,7 @@ function PrimaryButton({ children, disabled, type = 'button', onClick, className
       type={type}
       onClick={onClick}
       disabled={disabled}
-      className={`w-full py-3 bg-red-800 text-white rounded-xl font-bold text-sm hover:bg-red-700 transition-all disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2 ${className}`}
+      className={`w-full py-3 bg-ink text-white rounded-full font-bold text-sm hover:bg-black transition-all disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2 ${className}`}
     >
       {children}
     </button>
@@ -81,7 +81,7 @@ function OtpBoxes({ values, refs, onChange, onKeyDown, onPaste }) {
           onChange={(e) => onChange(i, e)}
           onKeyDown={(e) => onKeyDown(i, e)}
           onPaste={onPaste}
-          className="w-11 h-12 text-center text-xl font-bold border-2 border-gray-200 rounded-xl focus:border-red-800 focus:ring-0 outline-none transition-colors bg-white"
+          className="w-11 h-12 text-center text-xl font-bold border-2 border-dark-200 rounded-2xl focus:border-ink focus:ring-0 outline-none transition-colors bg-white"
         />
       ))}
     </div>
@@ -102,7 +102,7 @@ function ResendButton({ countdown, sending, onResend }) {
         disabled={countdown > 0 || sending}
         className={`text-xs font-semibold transition-colors ${countdown > 0 || sending
             ? 'text-gray-400 cursor-not-allowed'
-            : 'text-red-800 hover:underline'
+            : 'text-ink font-semibold underline decoration-2 underline-offset-2'
           }`}
       >
         {sending ? (
@@ -118,7 +118,7 @@ function ResendButton({ countdown, sending, onResend }) {
 }
 
 // ─── LoginModal ─────────────────────────────────────────────────────────────────
-export function LoginModal({ isOpen, onClose, onSuccess }) {
+export function LoginModal({ isOpen, onClose, onSuccess, initialTab = 'login' }) {
   const navigate = useNavigate();
   const { login, register: registerUser, confirm2fa } = useAuth();
 
@@ -149,7 +149,7 @@ export function LoginModal({ isOpen, onClose, onSuccess }) {
   const forgotForm = useForm();
 
   const resetAll = useCallback(() => {
-    setTab('login');
+    setTab(initialTab);
     setRegisterStep(1);
     setForgotStep(1);
     setShowPassword(false);
@@ -166,11 +166,13 @@ export function LoginModal({ isOpen, onClose, onSuccess }) {
     registerForm.reset();
     forgotForm.reset();
     if (countdownRef.current) clearInterval(countdownRef.current);
-  }, [loginForm, registerForm, forgotForm]);
+  }, [loginForm, registerForm, forgotForm, initialTab]);
 
   useEffect(() => {
     if (!isOpen) resetAll();
-  }, [isOpen, resetAll]);
+    else setTab(initialTab);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
 
   useEffect(() => {
     return () => { if (countdownRef.current) clearInterval(countdownRef.current); };
@@ -261,7 +263,7 @@ export function LoginModal({ isOpen, onClose, onSuccess }) {
     setServerError('');
     setOtpSending(true);
     try {
-      await sendOtp(otpEmail);
+      await sendOtp(otpEmail, 'register');
       startCountdown();
       resetOtp();
     } catch (err) {
@@ -278,7 +280,8 @@ export function LoginModal({ isOpen, onClose, onSuccess }) {
     try {
       await registerUser({ name: formData.name, email: formData.email, password: formData.password, phone: formData.phone, otp });
       onClose?.();
-      onSuccess?.();
+      // New accounts add their address (and optionally set up selling) first.
+      navigate('/welcome');
     } catch (err) {
       setServerError(err?.response?.data?.error || err?.response?.data?.message || 'Registration failed. Please try again.');
     }
@@ -401,7 +404,7 @@ export function LoginModal({ isOpen, onClose, onSuccess }) {
       className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4"
       onClick={(e) => { if (e.target === e.currentTarget) onClose?.(); }}
     >
-      <div className="relative w-full max-w-sm bg-white rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] overflow-y-auto">
+      <div className="relative w-full max-w-sm bg-white rounded-3xl border-2 border-ink shadow-pop overflow-hidden max-h-[90vh] overflow-y-auto animate-fade-up">
         <button
           onClick={onClose}
           className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 transition-colors z-10"
@@ -414,7 +417,7 @@ export function LoginModal({ isOpen, onClose, onSuccess }) {
           {/* Logo + heading */}
           <div className="text-center mb-6">
             <img src="/logo.png" className="w-10 h-10 object-contain mx-auto mb-3" alt="Logo" />
-            <h2 className="text-xl font-bold text-gray-900">{headingText()}</h2>
+            <h2 className="font-display text-2xl font-extrabold tracking-tight text-ink">{headingText()}</h2>
             {subheadingText() && (
               <p className="text-sm text-gray-500 mt-1">{subheadingText()}</p>
             )}
@@ -429,7 +432,7 @@ export function LoginModal({ isOpen, onClose, onSuccess }) {
                   type="button"
                   onClick={() => switchTab(t)}
                   className={`pb-2 text-sm transition-all ${tab === t
-                      ? 'border-b-2 border-red-800 text-red-800 font-bold'
+                      ? 'border-b-2 border-ink text-ink font-bold'
                       : 'text-gray-400 hover:text-gray-700'
                     }`}
                 >
@@ -441,7 +444,7 @@ export function LoginModal({ isOpen, onClose, onSuccess }) {
 
           {/* ── LOGIN ────────────────────────────────────────────────────────── */}
           {tab === 'login' && (
-            <form onSubmit={loginForm.handleSubmit(handleLoginSubmit)} className="space-y-4">
+            <form noValidate onSubmit={loginForm.handleSubmit(handleLoginSubmit)} className="space-y-4">
               <Field label="Email" error={loginForm.formState.errors.email?.message}>
                 <input
                   type="email"
@@ -473,7 +476,7 @@ export function LoginModal({ isOpen, onClose, onSuccess }) {
                 <button
                   type="button"
                   onClick={() => switchTab('forgot')}
-                  className="text-xs text-red-800 hover:underline font-medium"
+                  className="text-xs text-ink underline underline-offset-2 font-semibold"
                 >
                   Forgot password?
                 </button>
@@ -487,7 +490,7 @@ export function LoginModal({ isOpen, onClose, onSuccess }) {
 
               <p className="text-center text-xs text-gray-500">
                 Don&apos;t have an account?{' '}
-                <button type="button" onClick={() => switchTab('register')} className="text-red-800 font-semibold hover:underline">
+                <button type="button" onClick={() => switchTab('register')} className="text-ink font-bold underline decoration-2 underline-offset-2">
                   Register
                 </button>
               </p>
@@ -496,7 +499,7 @@ export function LoginModal({ isOpen, onClose, onSuccess }) {
 
           {/* ── REGISTER step 1 ─────────────────────────────────────────────── */}
           {tab === 'register' && registerStep === 1 && (
-            <form onSubmit={registerForm.handleSubmit(handleSendRegisterOtp)} className="space-y-4">
+            <form noValidate onSubmit={registerForm.handleSubmit(handleSendRegisterOtp)} className="space-y-4">
               <Field label="Full Name" error={registerForm.formState.errors.name?.message}>
                 <input
                   type="text"
@@ -567,7 +570,7 @@ export function LoginModal({ isOpen, onClose, onSuccess }) {
 
               <p className="text-center text-xs text-gray-500">
                 Already have an account?{' '}
-                <button type="button" onClick={() => switchTab('login')} className="text-red-800 font-semibold hover:underline">
+                <button type="button" onClick={() => switchTab('login')} className="text-ink font-bold underline decoration-2 underline-offset-2">
                   Login
                 </button>
               </p>
@@ -576,7 +579,7 @@ export function LoginModal({ isOpen, onClose, onSuccess }) {
 
           {/* ── REGISTER step 2 (OTP) ───────────────────────────────────────── */}
           {tab === 'register' && registerStep === 2 && (
-            <form onSubmit={registerForm.handleSubmit(handleRegisterSubmit)} className="space-y-5">
+            <form noValidate onSubmit={registerForm.handleSubmit(handleRegisterSubmit)} className="space-y-5">
               <OtpBoxes
                 values={otpValues}
                 refs={otpRefs}
@@ -616,7 +619,7 @@ export function LoginModal({ isOpen, onClose, onSuccess }) {
 
           {/* ── FORGOT step 1 (enter email) ──────────────────────────────────── */}
           {tab === 'forgot' && forgotStep === 1 && (
-            <form onSubmit={forgotForm.handleSubmit(handleSendForgotOtp)} className="space-y-4">
+            <form noValidate onSubmit={forgotForm.handleSubmit(handleSendForgotOtp)} className="space-y-4">
               <p className="text-sm text-gray-500 -mt-2 mb-2">
                 Enter your email and we&apos;ll send you a verification code to reset your password.
               </p>
@@ -660,7 +663,7 @@ export function LoginModal({ isOpen, onClose, onSuccess }) {
 
           {/* ── FORGOT step 2 (OTP + new password) ──────────────────────────── */}
           {tab === 'forgot' && forgotStep === 2 && (
-            <form onSubmit={forgotForm.handleSubmit(handleResetPasswordSubmit)} className="space-y-5">
+            <form noValidate onSubmit={forgotForm.handleSubmit(handleResetPasswordSubmit)} className="space-y-5">
               <OtpBoxes
                 values={otpValues}
                 refs={otpRefs}
@@ -742,10 +745,10 @@ export function LoginModal({ isOpen, onClose, onSuccess }) {
 
           {/* ── ADMIN 2FA ────────────────────────────────────────────────────── */}
           {tab === '2fa' && (
-            <form onSubmit={handleTwoFactorSubmit} className="space-y-5">
+            <form noValidate onSubmit={handleTwoFactorSubmit} className="space-y-5">
               <div className="flex flex-col items-center gap-3 mb-2">
-                <div className="w-12 h-12 rounded-full bg-red-50 flex items-center justify-center">
-                  <Shield size={22} className="text-red-800" />
+                <div className="w-12 h-12 rounded-full bg-lime-soft flex items-center justify-center">
+                  <Shield size={22} className="text-ink" />
                 </div>
                 <p className="text-sm text-gray-500 text-center">
                   Enter the admin verification code configured in your server environment.

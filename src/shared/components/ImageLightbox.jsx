@@ -83,7 +83,11 @@ export function ImageLightbox({ src, images: imagesProp, initialIndex = 0, alt =
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/92"
+      role="dialog"
+      aria-modal="true"
+      aria-label={alt || 'Image preview'}
+      // Dark, slightly blurred backdrop (Tailwind only generates opacity steps of 5: /90 works, /92 did not).
+      className="fixed inset-0 z-[9999] flex items-center justify-center bg-ink/90 backdrop-blur-md animate-fade-in"
       onClick={onClose}
     >
       {/* Top controls */}
@@ -154,7 +158,8 @@ export function ImageLightbox({ src, images: imagesProp, initialIndex = 0, alt =
             maxHeight: '85vh',
             display: 'block',
             userSelect: 'none',
-            borderRadius: '8px',
+            borderRadius: '16px',
+            boxShadow: '0 30px 80px -20px rgba(0, 0, 0, 0.8)',
           }}
         />
       </div>
@@ -172,7 +177,7 @@ export function ImageLightbox({ src, images: imagesProp, initialIndex = 0, alt =
             ))}
           </div>
         )}
-        <p className="text-white/40 text-xs select-none">
+        <p className="text-white/60 text-xs select-none">
           {images.length > 1 ? `${index + 1} / ${images.length} · ` : ''}
           Scroll to zoom · Drag to pan · Esc to close
           {images.length > 1 ? ' · ← → navigate' : ''}

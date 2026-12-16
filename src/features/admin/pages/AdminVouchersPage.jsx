@@ -199,7 +199,7 @@ export function AdminVouchersPage() {
         title={editing ? 'Edit Voucher' : 'Add Voucher'}
         size="sm"
       >
-        <form onSubmit={handleSubmit((d) => {
+        <form noValidate onSubmit={handleSubmit((d) => {
           const payload = {
             code: d.code,
             type: d.type,
