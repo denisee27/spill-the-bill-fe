@@ -1,10 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { useQuery } from '@tanstack/react-query';
-import JsBarcode from 'jsbarcode';
 import QRCode from 'qrcode';
-import { ArrowLeft, Printer, Video } from 'lucide-react';
+import { ArrowLeft, Printer, Truck, Video } from 'lucide-react';
 import { orderApi } from '../../../shared/api';
 import { Button, ErrorState, PageSpinner } from '../../../shared/ui';
 import { formatWIB, formatWeight } from '../../../shared/lib/format';
@@ -18,19 +17,6 @@ const PRINT_CSS = `
   .label-sheet { box-shadow: none !important; border: none !important; margin: 0 !important; }
 }
 `;
-
-function Barcode({ value, height = 44 }) {
-  const ref = useRef(null);
-  useEffect(() => {
-    if (!ref.current || !value) return;
-    try {
-      JsBarcode(ref.current, value, { format: 'CODE128', height, width: 1.6, margin: 0, displayValue: true, fontSize: 12, font: 'monospace', textMargin: 2 });
-    } catch {
-      // invalid characters for CODE128 — leave empty
-    }
-  }, [value, height]);
-  return <svg ref={ref} className="max-w-full" role="img" aria-label={`Barcode ${value}`} />;
-}
 
 function Party({ title, p }) {
   return (
@@ -72,10 +58,27 @@ export default function LabelPage() {
       <Helmet><title>Label {label.code} · Spill the Bill</title></Helmet>
       <style>{PRINT_CSS}</style>
 
-      <div className="label-toolbar mx-auto mb-5 flex max-w-md flex-wrap items-center justify-between gap-2">
-        <Button to={`/sales/${id}`} variant="ghost" size="sm"><ArrowLeft size={16} /> Back to order</Button>
-        <Button size="sm" pop onClick={() => window.print()}><Printer size={16} /> Print label</Button>
-        <p className="w-full text-center text-xs text-dark-500">Prints on A6 (10.5 × 14.8 cm). Stick it on the parcel. The courier still gives you their own receipt with the tracking number.</p>
+      <div className="label-toolbar mx-auto mb-5 max-w-md space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Button to={`/sales/${id}`} variant="ghost" size="sm"><ArrowLeft size={16} /> Back to order</Button>
+          <Button size="sm" pop onClick={() => window.print()}><Printer size={16} /> Print label</Button>
+        </div>
+        <div className="card p-4">
+          <p className="font-display text-base font-extrabold">How to ship this order</p>
+          <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm text-dark-700">
+            <li>Print this label on A6 (10.5 × 14.8 cm) and stick it on the sealed parcel.</li>
+            <li>
+              Send it with <b className="text-dark-900">{label.courier.name}{label.courier.service ? ` (${label.courier.service})` : ''}</b>, the courier and service the buyer paid for. Drop it at their counter or book a pickup.
+            </li>
+            <li>The courier gives you their own receipt with a <b className="text-dark-900">tracking number (resi)</b>. Keep it.</li>
+            <li>
+              Open the order and tap <b className="text-dark-900">Enter tracking number</b>. The buyer is told right away.
+            </li>
+          </ol>
+          {!label.trackingNumber && (
+            <Button to={`/sales/${id}`} size="sm" variant="outline" className="mt-3"><Truck size={16} /> Enter tracking number</Button>
+          )}
+        </div>
       </div>
 
       <div className="label-sheet mx-auto flex flex-col overflow-hidden border border-black bg-white text-black shadow-xl" style={{ width: '105mm', height: '148mm', padding: '4mm', fontFamily: 'Inter, Arial, sans-serif' }}>
@@ -90,16 +93,25 @@ export default function LabelPage() {
           </div>
         </div>
 
-        <div className="flex items-center justify-center border-b border-dashed border-black py-2">
-          <Barcode value={label.code} />
+        <div className="border-b border-dashed border-black py-2">
+          {label.trackingNumber ? (
+            <div className="text-center">
+              <p className="text-[8px] font-bold uppercase tracking-widest text-neutral-500">Tracking number (resi)</p>
+              <p className="font-mono text-[14px] font-black tracking-wider">{label.trackingNumber}</p>
+            </div>
+          ) : (
+            <div className="flex items-end gap-2">
+              <div className="min-w-0 flex-1">
+                <p className="text-[8px] font-bold uppercase tracking-widest text-neutral-500">For the courier</p>
+                <p className="text-[10px] font-extrabold leading-tight">Send via {label.courier.name}{label.courier.service ? ` · ${label.courier.service}` : ''}. Stick the courier’s tracking receipt (resi) here.</p>
+              </div>
+              <div className="w-[38mm] flex-shrink-0">
+                <p className="text-[7px] font-bold uppercase tracking-widest text-neutral-500">Tracking number (resi)</p>
+                <div className="h-[6mm] border-b-[1.5px] border-black" />
+              </div>
+            </div>
+          )}
         </div>
-
-        {label.trackingNumber && (
-          <div className="border-b border-dashed border-black py-1 text-center">
-            <p className="text-[8px] font-bold uppercase tracking-widest text-neutral-500">Tracking number (resi)</p>
-            <p className="font-mono text-[13px] font-black tracking-wider">{label.trackingNumber}</p>
-          </div>
-        )}
 
         <div className="space-y-2 border-b border-dashed border-black py-2">
           <Party title="To (recipient)" p={label.to} />
@@ -125,18 +137,16 @@ export default function LabelPage() {
           )}
         </div>
 
-        {/* Claims are decided on the buyer's unboxing video vs the seller's proof, so say it on the parcel. */}
         <div className="mt-1.5 flex items-center gap-2 rounded-[2mm] border-[2.5px] border-black px-2 py-1.5">
           <Video size={20} strokeWidth={2.5} className="flex-shrink-0" />
           <div className="min-w-0 leading-tight">
             <p className="text-[10px] font-black uppercase tracking-wide">Record an unboxing video before opening</p>
             <p className="text-[7.5px] font-semibold">One take, from the sealed parcel and this label. Required for any claim.</p>
-            <p className="text-[7.5px] font-semibold text-neutral-600">Wajib rekam video unboxing tanpa putus dari paket tersegel untuk klaim.</p>
+            <p className="text-[7.5px] font-semibold text-neutral-600">Video unboxing dari paket tersegel membantu pembuktian klaim.</p>
           </div>
         </div>
 
         <div className="mt-1 flex items-center justify-between border-t-2 border-black pt-1 text-[8px] font-semibold">
-          <span>Order {label.code}</span>
           <span>{label.freeShipping ? 'Shipping paid by seller' : 'Shipping paid by buyer'}</span>
           <span>{formatWIB(label.createdAt, { year: false })}</span>
         </div>

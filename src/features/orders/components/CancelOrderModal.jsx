@@ -29,8 +29,8 @@ export function CancelOrderModal({ isOpen, onClose, order, role, onSubmit, loadi
     <Modal isOpen={isOpen} onClose={loading ? undefined : onClose} title="Cancel this order?" size="sm" sheet>
       <form noValidate onSubmit={submit} className="space-y-4 pb-2">
         {seller ? (
-          <Notice tone="red" title="This counts against your shop">
-            The buyer gets a full refund of {formatRupiah(order.total)}, the cancellation shows on your public profile, and the listing is hidden until you reactivate it.
+          <Notice tone="red" title="You will get a penalty point">
+            The buyer gets a full refund of {formatRupiah(order.total)} and the listing is hidden until you reactivate it. Cancelling a paid order gives you a penalty point: 2 penalty points within 90 days restrict your account.
           </Notice>
         ) : (
           <Notice tone="lime" title="Full refund">

@@ -14,6 +14,7 @@ import { ImageLightbox } from '../../../shared/components/ImageLightbox';
 import { Section, UserLink } from '../components/AdminKit';
 import { RESOLUTION_LABEL, SELLER_DECISION_LABEL, reasonLabel } from '../components/caseLabels';
 import { PromisedListing } from '../../cases/components/PromisedListing';
+import { OwnerBadge } from '../../owner/OwnerSignature';
 
 const isVideo = (url) => /\.(mp4|mov|webm)$/i.test(url ?? '');
 const OPEN = ['OPEN', 'ESCALATED', 'AWAITING_RETURN', 'RETURN_SHIPPED'];
@@ -139,7 +140,7 @@ function ResolveDialog({ isOpen, onClose, kase, order }) {
     }
     switch (resolution) {
       case 'FULL_REFUND':
-        return `The order is refunded: the buyer gets ${formatRupiah(total)}${postage ? ` plus ${formatRupiah(postage)} return postage (deducted from the seller's balance)` : ''} in their refund balance. The seller receives nothing for this order.`;
+        return `The order is refunded: the buyer gets ${formatRupiah(total)}${postage ? ` plus ${formatRupiah(postage)} return shipping cost (deducted from the seller's balance)` : ''} in their refund balance. The seller receives nothing for this order.`;
       case 'PARTIAL_REFUND':
         return amount
           ? `The buyer gets ${formatRupiah(amount)} in their refund balance and the order completes. The seller receives ${earnings != null ? formatRupiah(earnings - amount) : 'their earnings minus the refund'}.`
@@ -239,6 +240,11 @@ export default function AdminCasePage() {
           </>
         }
       />
+      {kase.order.seller?.isOfficial && (
+        <Notice tone="amber" className="mb-5" title={<span className="inline-flex flex-wrap items-center gap-2"><OwnerBadge /> The seller is Spill the Bill</span>}>
+          This is an Owner Signature order, so there is no seller to wait for: decide it here with Resolve. A refund goes to the buyer’s refund balance; nothing is taken from a wallet.
+        </Notice>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <div className="space-y-4">
@@ -258,9 +264,9 @@ export default function AdminCasePage() {
               <div className="grid gap-4 sm:grid-cols-2">
                 {[
                   ['BUYER', 'Buyer (unboxing video, photos)', 'bg-sky2-soft'],
-                  ['SELLER', 'Seller (packing video, photos)', 'bg-bubble-soft'],
+                  ['SELLER', 'Seller (shipping photos, packing video)', 'bg-bubble-soft'],
                 ].map(([role, label, bg]) => {
-                  const urls = [...new Set(kase.messages.filter((m) => m.senderRole === role).flatMap((m) => m.attachments ?? []))];
+                  const urls = [...new Set([...(role === 'SELLER' ? kase.order.shipProof ?? [] : []), ...kase.messages.filter((m) => m.senderRole === role).flatMap((m) => m.attachments ?? [])])];
                   return (
                     <div key={role} className={clsx('rounded-2xl p-3', bg)}>
                       <p className="mb-2 text-xs font-extrabold uppercase tracking-wide">{label}</p>
@@ -325,6 +331,7 @@ export default function AdminCasePage() {
                   <div className="min-w-0">
                     <p className="text-[11px] font-bold uppercase tracking-wide text-dark-500">{label}</p>
                     <UserLink user={u} />
+                    {u?.isOfficial && <OwnerBadge className="ml-2" />}
                   </div>
                 </div>
               ))}
@@ -354,7 +361,7 @@ export default function AdminCasePage() {
                 kase.returnCourier && ['Courier', kase.returnCourier],
                 kase.returnTrackingNumber && ['Tracking number', <span key="t" className="font-mono">{kase.returnTrackingNumber}</span>],
                 kase.returnShippedAt && ['Shipped', formatWIB(kase.returnShippedAt)],
-                kase.returnPostage != null && kase.returnShippedAt && ['Return postage', formatRupiah(kase.returnPostage)],
+                kase.returnPostage != null && kase.returnShippedAt && ['Return shipping cost', formatRupiah(kase.returnPostage)],
                 kase.returnReceivedAt && ['Received', formatWIB(kase.returnReceivedAt)],
               ]} />
               {kase.order.returnAddress && (

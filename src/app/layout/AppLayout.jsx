@@ -1,10 +1,10 @@
-import { Suspense, useEffect, useRef, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
 import {
   ArrowUp, ArrowUpRight, Asterisk, BadgePercent, Bell, Heart, Home, LogOut, MessageSquareMore, Package, Plus, Recycle, Search, Settings, ShieldCheck,
-  ShoppingBag, Store, Tag, Truck, User, Wallet, X, LifeBuoy, Zap,
+  ShoppingBag, Store, Tag, Truck, User, Wallet, X, LifeBuoy, Zap, PauseCircle,
 } from 'lucide-react';
 import { useAuth } from '../../features/auth/hooks/useAuth';
 import { useAuthModal } from '../providers/AuthModalProvider';
@@ -14,6 +14,7 @@ import { productApi } from '../../shared/api';
 import { Avatar, Button, PageSkeleton } from '../../shared/ui';
 import { formatRupiah, mediaUrl } from '../../shared/lib/format';
 import { ConfirmModal } from '../../shared/components/ConfirmModal';
+import { TermsUpdateModal } from '../../features/legal/TermsUpdateModal';
 
 function Badge({ n }) {
   if (!n) return null;
@@ -50,8 +51,12 @@ function SearchBox({ autoFocus, onDone }) {
         value={q}
         onChange={(e) => { setQ(e.target.value); setOpen(true); }}
         onFocus={() => setOpen(true)}
+        type="search"
+        name="q"
+        autoComplete="off"
+        enterKeyHint="search"
         placeholder="Search for items, brands or styles"
-        className="w-full rounded-full border-2 border-dark-100 bg-dark-50 py-2.5 pl-11 pr-4 text-sm font-medium placeholder:text-dark-400 focus:border-ink focus:bg-white focus:outline-none"
+        className="w-full rounded-full border-2 border-dark-100 bg-dark-50 py-2.5 pl-11 pr-4 [&::-webkit-search-cancel-button]:hidden text-sm font-medium placeholder:text-dark-400 focus:border-ink focus:bg-white focus:outline-none"
         aria-label="Search"
       />
       {open && suggestions.length > 0 && debounced.trim().length >= 2 && (
@@ -88,9 +93,10 @@ function UserMenu({ user, onLogout }) {
     { to: '/sales', icon: Package, label: 'Sales' },
     { to: '/orders', icon: ShoppingBag, label: 'Purchases' },
     { to: '/offers', icon: Tag, label: 'Negotiations' },
-    { to: '/cases', icon: LifeBuoy, label: 'Requests & returns' },
+    { to: '/cases', icon: LifeBuoy, label: 'Refunds & cancellations' },
     { to: '/wallet', icon: Wallet, label: 'Wallet' },
     { to: '/favorites', icon: Heart, label: 'Favourites' },
+    ...(user.isSeller || user.isSuspended ? [{ to: '/account/standing', icon: ShieldCheck, label: 'Account status' }] : []),
     { to: '/settings', icon: Settings, label: 'Settings' },
   ];
   return (
@@ -133,10 +139,10 @@ function Navbar() {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b-2 border-dark-100 bg-white/95 backdrop-blur no-print">
+    <header className="vt-header sticky top-0 z-40 border-b-2 border-dark-100 bg-white/95 backdrop-blur no-print">
       <div className="page flex h-16 items-center gap-3">
         <Link to="/" className="flex flex-shrink-0 items-center gap-2" aria-label="Spill the Bill home">
-          <img src="/logo.png" alt="" className="h-8 w-8 object-contain" />
+          <img src="/logo-mark.webp" alt="" width={32} height={32} className="h-8 w-8 object-contain" />
           <span className="hidden font-display text-xl font-extrabold tracking-tight sm:block">
             spill<span className="text-brand-600">the</span>bill
           </span>
@@ -211,10 +217,10 @@ function MobileTabBar() {
   };
   const tab = ({ isActive }) => clsx('flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-semibold', isActive ? 'text-ink' : 'text-dark-400');
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-40 flex border-t-2 border-dark-100 bg-white pb-safe sm:hidden no-print" aria-label="Main">
+    <nav className="vt-tabbar fixed bottom-0 left-0 right-0 z-40 flex border-t-2 border-dark-100 bg-white pb-safe sm:hidden no-print" aria-label="Main">
       <NavLink to="/" end className={tab}><Home size={21} /> Home</NavLink>
       <NavLink to="/browse" className={tab}><Search size={21} /> Browse</NavLink>
-      <NavLink to="/sell/new" onClick={go('/sell/new')} className="flex flex-1 flex-col items-center justify-center">
+      <NavLink to="/sell/new" onClick={go('/sell/new')} aria-label="List an item" className="flex flex-1 flex-col items-center justify-center">
         <span className="-mt-5 flex h-12 w-12 items-center justify-center rounded-full border-2 border-ink bg-lime shadow-pop-sm"><Plus size={22} /></span>
       </NavLink>
       <NavLink to="/offers" onClick={go('/offers')} className={tab}><Tag size={21} /> Nego</NavLink>
@@ -228,12 +234,12 @@ const MARQUEE = ['preloved > brand new', 'one of a kind, every time', 'pay with 
 const FOOTER_LINKS = [
   { title: 'Shop', icon: ShoppingBag, links: [['Browse everything', '/browse'], ['Fresh drops', '/browse?sort=newest'], ['Free shipping', '/browse?freeShipping=true'], ['Negotiable', '/browse?negotiable=true'], ['Favorites', '/favorites']] },
   { title: 'Sell', icon: Store, links: [['List an item', '/sell/new'], ['My shop', '/sell'], ['Sales', '/sales'], ['Wallet & withdrawals', '/wallet']] },
-  { title: 'Help', icon: LifeBuoy, links: [['My orders', '/orders'], ['Negotiations', '/offers'], ['Returns & cancellations', '/cases'], ['Settings', '/settings']] },
+  { title: 'Help', icon: LifeBuoy, links: [['My orders', '/orders'], ['Negotiations', '/offers'], ['Refunds & cancellations', '/cases'], ['Settings', '/settings'], ['Terms & Conditions', '/terms'], ['Privacy Policy', '/privacy']] },
 ];
 
 const PERKS = [
   [ShieldCheck, 'Money held till it lands', 'bg-lime'],
-  [Truck, 'Ships in 2 days or refund', 'bg-bubble'],
+  [Truck, 'Ships in 3 days or refund', 'bg-bubble'],
   [Zap, 'QRIS in seconds', 'bg-sky2'],
   [Recycle, 'Preloved > brand new', 'bg-sun'],
 ];
@@ -359,22 +365,76 @@ function Footer() {
   );
 }
 
-/** Shell for every user-facing page. */
-export function AppLayout() {
+/** Shown on every page while the account is restricted (suspended). */
+function HoldBanner() {
+  const { user } = useAuth();
   const { pathname } = useLocation();
+  if (!user?.isSuspended || pathname === '/account/standing') return null;
+  return (
+    <div role="status" className="border-b-2 border-ink bg-red-50">
+      <div className="page flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5 text-sm">
+        <PauseCircle size={18} className="flex-shrink-0 text-red-600" />
+        <p className="min-w-0 flex-1 font-semibold text-red-900">
+          Your account is restricted. You can still ship paid orders; selling, buying and withdrawals are paused.
+        </p>
+        <Link to="/account/standing" className="rounded-full border-2 border-ink bg-white px-3 py-1 text-xs font-bold hover:bg-dark-50">Request reactivation</Link>
+      </div>
+    </div>
+  );
+}
+
+/** Shell for every user-facing page. */
+// Scroll position per history entry, so Back returns to the same spot in a list.
+const scrollByKey = new Map();
+if (typeof window !== 'undefined' && 'scrollRestoration' in window.history) window.history.scrollRestoration = 'manual';
+
+function useScrollMemory() {
+  const { key, pathname } = useLocation();
+  const navType = useNavigationType();
+  // Remember where this entry is scrolled to.
   useEffect(() => {
-    window.scrollTo({ top: 0 });
-  }, [pathname]);
+    let frame = 0;
+    const save = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => scrollByKey.set(key, window.scrollY)); };
+    window.addEventListener('scroll', save, { passive: true });
+    return () => { cancelAnimationFrame(frame); window.removeEventListener('scroll', save); };
+  }, [key]);
+  // New page: top (query-only changes such as filters keep their place). Back/forward: where it was
+  // (cached lists render at once; retry briefly while content grows).
+  // Layout effect: the new page is scrolled into place before it is painted (and before a view transition captures it).
+  const lastPath = useRef(pathname);
+  useLayoutEffect(() => {
+    const pathChanged = lastPath.current !== pathname;
+    lastPath.current = pathname;
+    const saved = navType === 'POP' ? scrollByKey.get(key) : undefined;
+    if (saved == null) { if (pathChanged) window.scrollTo({ top: 0 }); return undefined; }
+    // Right away (also works while a view transition holds rendering), then a few retries
+    // with setTimeout — not rAF, which is paused during a transition.
+    let tries = 0;
+    let timer = 0;
+    const restore = () => {
+      window.scrollTo({ top: saved });
+      if (Math.abs(window.scrollY - saved) > 2 && (tries += 1) < 20) timer = setTimeout(restore, 30);
+    };
+    restore();
+    return () => clearTimeout(timer);
+  }, [key, pathname, navType]);
+}
+
+export function AppLayout() {
+  useScrollMemory();
   return (
     <div className="flex min-h-screen flex-col">
       <Navbar />
+      <HoldBanner />
       <main className="flex-1 pb-24 pt-6 sm:pb-10">
-        <Suspense fallback={<PageSkeleton />}>
+        {/* A full screen tall while the page's code loads, so the footer doesn't flash into view and jump. */}
+        <Suspense fallback={<div className="min-h-[100svh]"><PageSkeleton /></div>}>
           <Outlet />
         </Suspense>
       </main>
       <Footer />
       <MobileTabBar />
+      <TermsUpdateModal />
     </div>
   );
 }

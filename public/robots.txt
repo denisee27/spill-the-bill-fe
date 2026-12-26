@@ -1,9 +1,23 @@
 User-agent: *
 Allow: /
-Disallow: /admin/
+Disallow: /api/
+Disallow: /admin
+Disallow: /account
 Disallow: /cart
+Disallow: /cases
 Disallow: /checkout
+Disallow: /favorites
+Disallow: /listings/check
+Disallow: /login/
+Disallow: /notifications
+Disallow: /offers
 Disallow: /orders
+Disallow: /payment/
 Disallow: /profile
+Disallow: /sales
+Disallow: /sell
+Disallow: /settings
+Disallow: /wallet
+Disallow: /welcome
 
-Sitemap: https://spillthebill.com/sitemap.xml
+Sitemap: https://spill-the-bill.com/sitemap.xml

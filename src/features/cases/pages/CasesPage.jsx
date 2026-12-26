@@ -54,14 +54,14 @@ export default function CasesPage() {
 
   return (
     <div className="page max-w-3xl">
-      <Helmet><title>Requests & returns · Spill the Bill</title></Helmet>
-      <PageHeader title="Requests & returns" subtitle="Cancellation requests and returns for your purchases and sales. Spill the Bill steps in when you can’t agree." />
+      <Helmet><title>Refunds &amp; cancellations · Spill the Bill</title></Helmet>
+      <PageHeader title="Refunds & cancellations" subtitle="Track refund claims and cancellation requests for your purchases and sales." />
       {isLoading ? (
         <div className="space-y-3">{[0, 1].map((i) => <Skeleton key={i} className="h-28" />)}</div>
       ) : error ? (
         <ErrorState error={error} onRetry={refetch} />
       ) : !data.length ? (
-        <EmptyState icon={LifeBuoy} title="No requests" description="Need to cancel an order or return an item? Open the order and choose “Request cancellation” or “Report a problem”." />
+        <EmptyState icon={LifeBuoy} title="No requests" description="To request a cancellation or a refund, open the order and choose “Ask to cancel” or “Report a problem”." />
       ) : (
         <div ref={ref} className="space-y-8">
           {open.length > 0 && (

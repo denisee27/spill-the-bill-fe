@@ -22,27 +22,21 @@ export const DECISIONS = {
     needsMessage: true,
     placeholder: 'e.g. The item was already packed and handed to the courier.',
   },
-  ACCEPT_RETURN: {
-    title: 'Accept the return?',
-    body: () => 'The buyer ships the item back to your pickup address within 5 business days. When it arrives, confirm it to refund them. You reimburse their return postage.',
-    confirm: 'Accept return',
-    variant: 'primary',
-  },
   REFUND_NO_RETURN: {
-    title: 'Refund without a return?',
-    body: (c) => `The buyer keeps the item and gets ${formatRupiah(c.order.total)} back to their refund balance. You won’t receive payment for this order.`,
+    title: 'Issue this refund?',
+    body: (c) => `The buyer gets ${formatRupiah(c.order.total)} back to their refund balance. You won’t get earnings from this order.`,
     confirm: 'Refund buyer',
     variant: 'danger',
   },
   REJECT: {
-    title: 'Dispute this claim?',
+    title: 'Reply with your side?',
     body: () => 'This starts an appeal. Explain why the item matches your listing and add your proof: a packing video or photos of the item before you shipped it. Spill the Bill compares both sides with the listing at the time of purchase and makes the final decision.',
-    confirm: 'Send dispute',
+    confirm: 'Send my reply',
     variant: 'danger',
     needsMessage: true,
     // Proof is required unless the claim is "not received" (then tracking is the evidence).
     needsEvidence: (c) => c.reason !== 'NOT_RECEIVED',
-    placeholder: 'e.g. The stain on the sleeve is listed in my flaw notes and shown in photo 3. Packing video attached.',
+    placeholder: 'e.g. The stain on the sleeve is listed in my defect notes and shown in photo 3. Packing video attached.',
   },
   DISPUTE_RETURN: {
     title: 'Report a problem with the return',
@@ -128,7 +122,7 @@ export function ShipReturnModal({ isOpen, caseData, onClose, onSubmit, pending }
   const errors = {
     courier: form.courier.trim().length < 2 ? 'Enter the courier you used.' : null,
     trackingNumber: !TRACKING_RE.test(form.trackingNumber.trim()) ? 'Enter the tracking number from the courier receipt (6–40 letters or digits).' : null,
-    postage: form.postage !== '' && form.postage > 300000 ? 'Postage can be at most Rp300.000.' : null,
+    postage: form.postage !== '' && form.postage > 300000 ? 'Return shipping cost can be at most Rp300.000.' : null,
   };
   const valid = !errors.courier && !errors.trackingNumber && !errors.postage;
   const couriers = config?.couriers ?? [];
@@ -161,7 +155,7 @@ export function ShipReturnModal({ isOpen, caseData, onClose, onSubmit, pending }
           <Field label="Tracking number" error={touched && errors.trackingNumber}>
             <Input value={form.trackingNumber} onChange={(e) => setForm({ ...form, trackingNumber: e.target.value.toUpperCase() })} autoCapitalize="characters" placeholder="e.g. JNE0123456789" />
           </Field>
-          <Field label="Postage you paid" optional error={touched && errors.postage} hint="Reimbursed to your refund balance when the return is completed. Keep the receipt.">
+          <Field label="Return shipping cost you paid" optional error={touched && errors.postage} hint="Reimbursed to your refund balance when the return is completed. Keep the receipt.">
             <MoneyInput value={form.postage} onChange={(v) => setForm({ ...form, postage: v })} placeholder="0" />
           </Field>
           <div>
@@ -185,7 +179,7 @@ export function ShipReturnModal({ isOpen, caseData, onClose, onSubmit, pending }
           <dl className="space-y-1 text-sm">
             <div className="flex justify-between"><dt className="text-dark-500">Courier</dt><dd className="font-semibold">{form.courier.trim()}</dd></div>
             <div className="flex justify-between"><dt className="text-dark-500">Tracking number</dt><dd className="font-semibold">{form.trackingNumber.trim()}</dd></div>
-            <div className="flex justify-between"><dt className="text-dark-500">Postage</dt><dd className="font-semibold">{formatRupiah(form.postage || 0)}</dd></div>
+            <div className="flex justify-between"><dt className="text-dark-500">Shipping cost</dt><dd className="font-semibold">{formatRupiah(form.postage || 0)}</dd></div>
           </dl>
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setStep('form')}>Edit</Button>

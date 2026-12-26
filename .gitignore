@@ -6,12 +6,16 @@ dist/
 build/
 docs/
 
-# Environment variables
+# Environment variables: every .env variant (.env.prod, .env.secret, …) except the template
 .env
-.env.local
-.env.*.local
-.env.production
-.env.staging
+.env.*
+!.env.example
+
+# Keys, certificates and local Claude settings
+*.pem
+*.key
+*.p12
+.claude/settings.local.json
 
 # Vite cache
 .vite/

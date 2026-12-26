@@ -1,10 +1,14 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import clsx from 'clsx';
+import { EXIT_MS, usePresence } from '../../../shared/hooks/usePresence';
 import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { Eye, EyeOff, X, ArrowLeft, Loader2, Mail, CheckCircle } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { sendOtp, resetPassword } from '../services/auth.service';
+import { TermsCheckbox } from '../../legal/TermsCheckbox';
+import { TERMS_VERSION } from '../../legal/meta';
 import { Shield } from 'lucide-react';
 
 const USER_ROLE = Object.freeze({ ADMIN: 'ADMIN', USER: 'USER' });
@@ -12,15 +16,16 @@ const USER_ROLE = Object.freeze({ ADMIN: 'ADMIN', USER: 'USER' });
 const RESEND_COOLDOWN = 60;
 
 const inputCls =
-  'w-full px-4 py-3 rounded-2xl border-2 border-dark-200 text-sm focus:outline-none focus:border-ink transition-colors bg-white placeholder-gray-400';
+  'w-full px-4 py-3 rounded-2xl border-2 border-dark-200 text-sm focus:outline-none focus:border-ink transition-colors bg-white placeholder-dark-400';
 
 function Field({ label, error, children }) {
+  // A wrapping <label> ties the text to the input inside (and makes it tappable).
   return (
-    <div className="flex flex-col gap-1">
+    <label className="flex flex-col gap-1">
       {label && (
-        <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide">
+        <span className="text-xs font-semibold text-gray-600 uppercase tracking-wide">
           {label}
-        </label>
+        </span>
       )}
       {children}
       {error && (
@@ -29,7 +34,7 @@ function Field({ label, error, children }) {
           {error}
         </p>
       )}
-    </div>
+    </label>
   );
 }
 
@@ -46,11 +51,12 @@ function PrimaryButton({ children, disabled, type = 'button', onClick, className
   );
 }
 
-function PasswordInput({ placeholder, registration, showPassword, onToggle }) {
+function PasswordInput({ placeholder, registration, showPassword, onToggle, autoComplete = 'current-password' }) {
   return (
     <div className="relative">
       <input
         type={showPassword ? 'text' : 'password'}
+        autoComplete={autoComplete}
         placeholder={placeholder || '••••••••'}
         className={`${inputCls} pr-11`}
         {...registration}
@@ -58,7 +64,8 @@ function PasswordInput({ placeholder, registration, showPassword, onToggle }) {
       <button
         type="button"
         onClick={onToggle}
-        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+        aria-label={showPassword ? 'Hide password' : 'Show password'}
+        className="absolute right-3 top-1/2 -translate-y-1/2 text-dark-500 hover:text-gray-600"
       >
         {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
       </button>
@@ -76,6 +83,9 @@ function OtpBoxes({ values, refs, onChange, onKeyDown, onPaste }) {
           ref={(el) => (refs.current[i] = el)}
           type="text"
           inputMode="numeric"
+          name={`otp-${i + 1}`}
+          autoComplete={i === 0 ? 'one-time-code' : 'off'}
+          aria-label={`Digit ${i + 1}`}
           maxLength={1}
           value={val}
           onChange={(e) => onChange(i, e)}
@@ -101,8 +111,8 @@ function ResendButton({ countdown, sending, onResend }) {
         onClick={onResend}
         disabled={countdown > 0 || sending}
         className={`text-xs font-semibold transition-colors ${countdown > 0 || sending
-            ? 'text-gray-400 cursor-not-allowed'
-            : 'text-ink font-semibold underline decoration-2 underline-offset-2'
+          ? 'text-dark-500 cursor-not-allowed'
+          : 'text-ink font-semibold underline decoration-2 underline-offset-2'
           }`}
       >
         {sending ? (
@@ -126,6 +136,7 @@ export function LoginModal({ isOpen, onClose, onSuccess, initialTab = 'login' })
   const [tab, setTab] = useState('login');
   // register: 1 = form, 2 = otp
   const [registerStep, setRegisterStep] = useState(1);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   // forgot: 1 = email, 2 = otp+new password, 3 = success
   const [forgotStep, setForgotStep] = useState(1);
 
@@ -151,6 +162,7 @@ export function LoginModal({ isOpen, onClose, onSuccess, initialTab = 'login' })
   const resetAll = useCallback(() => {
     setTab(initialTab);
     setRegisterStep(1);
+    setAcceptedTerms(false);
     setForgotStep(1);
     setShowPassword(false);
     setShowConfirmPassword(false);
@@ -169,8 +181,10 @@ export function LoginModal({ isOpen, onClose, onSuccess, initialTab = 'login' })
   }, [loginForm, registerForm, forgotForm, initialTab]);
 
   useEffect(() => {
-    if (!isOpen) resetAll();
-    else setTab(initialTab);
+    if (isOpen) { setTab(initialTab); return undefined; }
+    // Reset after the exit animation, so the closing dialog does not flicker to another tab.
+    const t = setTimeout(resetAll, EXIT_MS);
+    return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
@@ -178,9 +192,17 @@ export function LoginModal({ isOpen, onClose, onSuccess, initialTab = 'login' })
     return () => { if (countdownRef.current) clearInterval(countdownRef.current); };
   }, []);
 
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') onClose?.(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
+
   const switchTab = (t) => {
     setTab(t);
     setRegisterStep(1);
+    setAcceptedTerms(false);
     setForgotStep(1);
     setServerError('');
     setShowPassword(false);
@@ -243,6 +265,7 @@ export function LoginModal({ isOpen, onClose, onSuccess, initialTab = 'login' })
 
   // ── Register flow ────────────────────────────────────────────────────────────
   const handleSendRegisterOtp = async (formData) => {
+    if (!acceptedTerms || otpSending) return;
     setServerError('');
     setOtpSending(true);
     try {
@@ -274,11 +297,12 @@ export function LoginModal({ isOpen, onClose, onSuccess, initialTab = 'login' })
   };
 
   const handleRegisterSubmit = async (formData) => {
+    if (!acceptedTerms) return;
     const otp = otpValues.join('');
     if (otp.length < 6) { setServerError('Please enter all 6 digits.'); return; }
     setServerError('');
     try {
-      await registerUser({ name: formData.name, email: formData.email, password: formData.password, phone: formData.phone, otp });
+      await registerUser({ name: formData.name, email: formData.email, password: formData.password, phone: formData.phone, otp, termsVersion: TERMS_VERSION });
       onClose?.();
       // New accounts add their address (and optionally set up selling) first.
       navigate('/welcome');
@@ -370,7 +394,8 @@ export function LoginModal({ isOpen, onClose, onSuccess, initialTab = 'login' })
     return () => { document.body.style.overflow = ''; };
   }, [isOpen]);
 
-  if (!isOpen) return null;
+  const { mounted, closing } = usePresence(isOpen);
+  if (!mounted) return null;
 
   // ── Heading ──────────────────────────────────────────────────────────────────
   const headingText = () => {
@@ -401,13 +426,18 @@ export function LoginModal({ isOpen, onClose, onSuccess, initialTab = 'login' })
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4"
-      onClick={(e) => { if (e.target === e.currentTarget) onClose?.(); }}
+      className={clsx('fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4', closing ? 'animate-fade-out pointer-events-none' : 'animate-fade-in')}
+      onClick={(e) => { if (!closing && e.target === e.currentTarget) onClose?.(); }}
     >
-      <div className="relative w-full max-w-sm bg-white rounded-3xl border-2 border-ink shadow-pop overflow-hidden max-h-[90vh] overflow-y-auto animate-fade-up">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="auth-modal-title"
+        className={clsx('relative w-full max-w-sm bg-white rounded-3xl border-2 border-ink shadow-pop overflow-hidden max-h-[90vh] overflow-y-auto', closing ? 'animate-modal-out' : 'animate-modal-in')}
+      >
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 transition-colors z-10"
+          className="absolute top-4 right-4 text-dark-500 hover:text-gray-600 transition-colors z-10"
           aria-label="Close"
         >
           <X size={18} />
@@ -416,8 +446,8 @@ export function LoginModal({ isOpen, onClose, onSuccess, initialTab = 'login' })
         <div className="px-8 py-8">
           {/* Logo + heading */}
           <div className="text-center mb-6">
-            <img src="/logo.png" className="w-10 h-10 object-contain mx-auto mb-3" alt="Logo" />
-            <h2 className="font-display text-2xl font-extrabold tracking-tight text-ink">{headingText()}</h2>
+            <img src="/logo-mark.webp" className="w-10 h-10 object-contain mx-auto mb-3" alt="" width="40" height="40" />
+            <h2 id="auth-modal-title" className="font-display text-2xl font-extrabold tracking-tight text-ink">{headingText()}</h2>
             {subheadingText() && (
               <p className="text-sm text-gray-500 mt-1">{subheadingText()}</p>
             )}
@@ -431,9 +461,10 @@ export function LoginModal({ isOpen, onClose, onSuccess, initialTab = 'login' })
                   key={t}
                   type="button"
                   onClick={() => switchTab(t)}
+                  aria-pressed={tab === t}
                   className={`pb-2 text-sm transition-all ${tab === t
-                      ? 'border-b-2 border-ink text-ink font-bold'
-                      : 'text-gray-400 hover:text-gray-700'
+                    ? 'border-b-2 border-ink text-ink font-bold'
+                    : 'text-dark-500 hover:text-gray-700'
                     }`}
                 >
                   {t === 'login' ? 'Login' : 'Register'}
@@ -448,6 +479,7 @@ export function LoginModal({ isOpen, onClose, onSuccess, initialTab = 'login' })
               <Field label="Email" error={loginForm.formState.errors.email?.message}>
                 <input
                   type="email"
+                  autoComplete="email"
                   placeholder="you@example.com"
                   className={inputCls}
                   {...loginForm.register('email', {
@@ -503,6 +535,7 @@ export function LoginModal({ isOpen, onClose, onSuccess, initialTab = 'login' })
               <Field label="Full Name" error={registerForm.formState.errors.name?.message}>
                 <input
                   type="text"
+                  autoComplete="name"
                   placeholder="Your full name"
                   className={inputCls}
                   {...registerForm.register('name', { required: 'Name is required' })}
@@ -512,6 +545,7 @@ export function LoginModal({ isOpen, onClose, onSuccess, initialTab = 'login' })
               <Field label="Email" error={registerForm.formState.errors.email?.message}>
                 <input
                   type="email"
+                  autoComplete="email"
                   placeholder="you@example.com"
                   className={inputCls}
                   {...registerForm.register('email', {
@@ -524,6 +558,7 @@ export function LoginModal({ isOpen, onClose, onSuccess, initialTab = 'login' })
               <Field label="Phone Number" error={registerForm.formState.errors.phone?.message}>
                 <input
                   type="tel"
+                  autoComplete="tel-national"
                   placeholder="08xxxxxxxxxx"
                   className={inputCls}
                   {...registerForm.register('phone', { required: 'Phone number is required' })}
@@ -532,6 +567,7 @@ export function LoginModal({ isOpen, onClose, onSuccess, initialTab = 'login' })
 
               <Field label="Password" error={registerForm.formState.errors.password?.message}>
                 <PasswordInput
+                  autoComplete="new-password"
                   registration={registerForm.register('password', {
                     required: 'Password is required',
                     minLength: { value: 8, message: 'At least 8 characters' },
@@ -544,6 +580,7 @@ export function LoginModal({ isOpen, onClose, onSuccess, initialTab = 'login' })
               <Field label="Confirm Password" error={registerForm.formState.errors.confirmPassword?.message}>
                 <PasswordInput
                   placeholder="••••••••"
+                  autoComplete="new-password"
                   registration={registerForm.register('confirmPassword', {
                     required: 'Please confirm your password',
                     validate: (val) => val === registerForm.getValues('password') || 'Passwords do not match',
@@ -560,7 +597,10 @@ export function LoginModal({ isOpen, onClose, onSuccess, initialTab = 'login' })
                 </p>
               )}
 
-              <PrimaryButton type="submit" disabled={otpSending} className="mt-2">
+              <TermsCheckbox checked={acceptedTerms} onChange={setAcceptedTerms} disabled={otpSending}>
+                I have read and agree to the
+              </TermsCheckbox>
+              <PrimaryButton type="submit" disabled={otpSending || !acceptedTerms} className="mt-2">
                 {otpSending ? (
                   <><Loader2 size={15} className="animate-spin" /> Sending code…</>
                 ) : (
@@ -588,7 +628,7 @@ export function LoginModal({ isOpen, onClose, onSuccess, initialTab = 'login' })
                 onPaste={handleOtpPaste}
               />
 
-              <p className="text-center text-xs text-gray-400">
+              <p className="text-center text-xs text-dark-500">
                 Didn&apos;t receive the email? Check your <span className="font-semibold text-gray-500">Inbox</span> and <span className="font-semibold text-gray-500">Spam</span> folder.
               </p>
 
@@ -599,7 +639,7 @@ export function LoginModal({ isOpen, onClose, onSuccess, initialTab = 'login' })
                 </p>
               )}
 
-              <PrimaryButton type="submit" disabled={registerForm.formState.isSubmitting || otpValues.join('').length < 6}>
+              <PrimaryButton type="submit" disabled={!acceptedTerms || registerForm.formState.isSubmitting || otpValues.join('').length < 6}>
                 {registerForm.formState.isSubmitting ? (
                   <><Loader2 size={15} className="animate-spin" /> Creating account…</>
                 ) : 'Verify & Create Account'}
@@ -627,6 +667,7 @@ export function LoginModal({ isOpen, onClose, onSuccess, initialTab = 'login' })
               <Field label="Email" error={forgotForm.formState.errors.email?.message}>
                 <input
                   type="email"
+                  autoComplete="email"
                   placeholder="you@example.com"
                   className={inputCls}
                   {...forgotForm.register('email', {
@@ -672,13 +713,14 @@ export function LoginModal({ isOpen, onClose, onSuccess, initialTab = 'login' })
                 onPaste={handleOtpPaste}
               />
 
-              <p className="text-center text-xs text-gray-400">
+              <p className="text-center text-xs text-dark-500">
                 Didn&apos;t receive the email? Check your <span className="font-semibold text-gray-500">Inbox</span> and <span className="font-semibold text-gray-500">Spam</span> folder.
               </p>
 
               <Field label="New Password" error={forgotForm.formState.errors.newPassword?.message}>
                 <PasswordInput
                   placeholder="Min. 8 characters"
+                  autoComplete="new-password"
                   registration={forgotForm.register('newPassword', {
                     required: 'New password is required',
                     minLength: { value: 8, message: 'At least 8 characters' },
@@ -691,6 +733,7 @@ export function LoginModal({ isOpen, onClose, onSuccess, initialTab = 'login' })
               <Field label="Confirm New Password" error={forgotForm.formState.errors.confirmNewPassword?.message}>
                 <PasswordInput
                   placeholder="••••••••"
+                  autoComplete="new-password"
                   registration={forgotForm.register('confirmNewPassword', {
                     required: 'Please confirm your new password',
                     validate: (val) => val === forgotForm.getValues('newPassword') || 'Passwords do not match',

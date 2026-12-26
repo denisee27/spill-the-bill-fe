@@ -1,6 +1,7 @@
 // Page-shaped loading placeholders. Each mirrors the real layout so nothing jumps when data arrives.
 import clsx from 'clsx';
 import { Skeleton } from './index';
+import { formatRupiah } from '../lib/format';
 
 const Line = ({ className }) => <Skeleton className={clsx('h-3.5 rounded-full', className)} />;
 
@@ -68,22 +69,26 @@ export function ListSkeleton({ rows = 4, thumb = true, className }) {
 }
 
 /** Product detail: gallery on the left, title/price/buttons on the right. */
-export function ProductPageSkeleton() {
+/**
+ * `preview` ({ image, name, price }) comes from the product card that was tapped: the photo, name
+ * and price show at once, so the card-to-page transition lands on real content, not grey boxes.
+ */
+export function ProductPageSkeleton({ preview, heroProps } = {}) {
   return (
     <div className="page" aria-busy="true" aria-label="Loading">
       <Line className="mb-5 w-48" />
-      <div className="grid gap-8 lg:grid-cols-[1.1fr_1fr]">
+      <div className="grid gap-8 lg:grid-cols-[1.15fr_1fr] lg:gap-12">
         <div>
-          <Skeleton className="aspect-[4/5] w-full rounded-3xl" />
+          {heroProps ? <div {...heroProps} className="aspect-[4/5] w-full rounded-[2rem] bg-dark-100" /> : <Skeleton className="aspect-[4/5] w-full rounded-3xl" />}
           <div className="mt-3 flex gap-2">
             {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-16 w-16 rounded-xl" />)}
           </div>
         </div>
         <div className="space-y-4">
           <div className="flex gap-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-6 w-20 rounded-full" />)}</div>
-          <Skeleton className="h-9 w-4/5 rounded-xl" />
+          {preview?.name ? <p className="h-display text-3xl leading-tight sm:text-4xl">{preview.name}</p> : <Skeleton className="h-9 w-4/5 rounded-xl" />}
           <Line className="w-24" />
-          <Skeleton className="h-10 w-40 rounded-xl" />
+          {preview?.price != null ? <p className="h-display text-4xl">{formatRupiah(preview.price)}</p> : <Skeleton className="h-10 w-40 rounded-xl" />}
           <Skeleton className="h-14 w-full rounded-full" />
           <div className="grid grid-cols-2 gap-3">
             <Skeleton className="h-11 rounded-full" />

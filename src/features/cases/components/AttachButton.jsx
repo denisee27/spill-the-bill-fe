@@ -10,7 +10,7 @@ const ACCEPT = 'image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/
  * Uploads evidence (photos ≤10 MB, videos ≤50 MB) and hands back stored URLs.
  * `count` = attachments already chosen; `max` caps the total.
  */
-export function AttachButton({ count = 0, max = 6, onUploaded, photosOnly = false, label = 'Attach', className = '' }) {
+export function AttachButton({ count = 0, max = 6, onUploaded, photosOnly = false, label = 'Attach', className = '', purpose = 'case', canAdd }) {
   const inputRef = useRef(null);
   const [progress, setProgress] = useState(null);
 
@@ -30,7 +30,8 @@ export function AttachButton({ count = 0, max = 6, onUploaded, photosOnly = fals
       if (isVideo && file.size > 50 * 1024 * 1024) { toast.error(`${file.name}: videos must be 50 MB or smaller.`); continue; }
       try {
         setProgress(0);
-        const res = await attachmentApi.upload(file, 'case', setProgress);
+        if (canAdd && !canAdd(file)) continue;
+        const res = await attachmentApi.upload(file, purpose, setProgress);
         onUploaded?.(res.url);
       } catch (err) {
         toast.error(errorMessage(err, 'Upload failed'));

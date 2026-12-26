@@ -28,9 +28,22 @@ export function usePaymentConfig() {
   return useQuery({ queryKey: ['payment-config'], queryFn: paymentApi.config, staleTime: 5 * 60_000, retry: 1 });
 }
 
+const POLL_MS = 4000;
+
+/** Close the Snap popup if it is open (snap.hide is part of snap.js). */
+const hideSnap = () => {
+  try {
+    window.snap?.hide?.();
+  } catch {
+    // already closed
+  }
+};
+
 /**
  * Pays a checkout with Midtrans Snap (QRIS). The popup result is never trusted:
  * after every popup event the backend re-checks the real status with Midtrans.
+ * While the popup is open we also check every few seconds (and listen for the
+ * realtime "paid" update), and close the popup as soon as the payment is in.
  */
 export function useMidtransSnap(checkoutId, { onPaid } = {}) {
   const qc = useQueryClient();
@@ -42,13 +55,40 @@ export function useMidtransSnap(checkoutId, { onPaid } = {}) {
   const paidRef = useRef(false);
   const onPaidRef = useRef(onPaid);
   onPaidRef.current = onPaid;
+  const snapOpenRef = useRef(false);
+  const pollRef = useRef(null);
+
+  const stopPolling = useCallback(() => {
+    clearInterval(pollRef.current);
+    pollRef.current = null;
+  }, []);
+
+  /** Payment confirmed: stop checking and close the Midtrans popup. */
+  const closeSnap = useCallback(() => {
+    stopPolling();
+    if (!snapOpenRef.current) return;
+    snapOpenRef.current = false;
+    hideSnap();
+  }, [stopPolling]);
 
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      clearInterval(pollRef.current);
+      // The page swaps to the "Paid" view (unmounting this card) when the payment lands: close the popup too.
+      if (snapOpenRef.current) {
+        snapOpenRef.current = false;
+        hideSnap();
+      }
     };
   }, []);
+
+  // The same checkout the page shows; the webhook's realtime update refreshes it.
+  const { data: live } = useQuery({ queryKey: ['checkout', checkoutId], queryFn: () => checkoutApi.get(checkoutId), enabled: false });
+  useEffect(() => {
+    if (live?.status && live.status !== 'PENDING_PAYMENT') closeSnap();
+  }, [live?.status, closeSnap]);
 
   const refresh = useCallback(() => {
     qc.invalidateQueries({ queryKey: ['checkout', checkoutId] });
@@ -67,6 +107,7 @@ export function useMidtransSnap(checkoutId, { onPaid } = {}) {
         for (let i = 0; i < attempts; i += 1) {
           const result = await checkoutApi.sync(checkoutId);
           if (result?.paid) {
+            closeSnap();
             refresh();
             if (!paidRef.current) {
               paidRef.current = true;
@@ -76,6 +117,7 @@ export function useMidtransSnap(checkoutId, { onPaid } = {}) {
             return true;
           }
           if (result?.status && result.status !== 'PENDING_PAYMENT') {
+            closeSnap();
             refresh();
             return false;
           }
@@ -90,8 +132,22 @@ export function useMidtransSnap(checkoutId, { onPaid } = {}) {
         if (mountedRef.current) setIsChecking(false);
       }
     },
-    [checkoutId, refresh]
+    [checkoutId, refresh, closeSnap]
   );
+
+  /** Quiet status checks while the popup is open (no spinner, no error toasts). */
+  const startPolling = useCallback(() => {
+    stopPolling();
+    pollRef.current = setInterval(async () => {
+      if (!snapOpenRef.current) return stopPolling();
+      try {
+        const result = await checkoutApi.sync(checkoutId);
+        if (result?.paid || (result?.status && result.status !== 'PENDING_PAYMENT')) checkStatus({ silent: true });
+      } catch {
+        // try again on the next tick
+      }
+    }, POLL_MS);
+  }, [checkoutId, checkStatus, stopPolling]);
 
   const pay = useCallback(async () => {
     if (!checkoutId || openingRef.current) return;
@@ -101,16 +157,24 @@ export function useMidtransSnap(checkoutId, { onPaid } = {}) {
     try {
       session = await checkoutApi.pay(checkoutId);
       const snap = await loadSnapScript(session.snapJsUrl, session.clientKey);
+      snapOpenRef.current = true;
+      startPolling();
       snap.pay(session.token, {
         onSuccess: () => checkStatus({ attempts: 4 }),
         onPending: async () => {
           const paid = await checkStatus();
-          if (!paid) toast('Finish the payment in your banking or e-wallet app. This page updates automatically.', { icon: '⏳' });
+          if (!paid) toast('Finish the payment in your banking or e-wallet app. This page updates automatically.');
         },
         onError: () => toast.error('The payment failed. Please try again.'),
-        onClose: () => checkStatus({ silent: true }),
+        onClose: () => {
+          snapOpenRef.current = false;
+          stopPolling();
+          checkStatus({ silent: true });
+        },
       });
     } catch (err) {
+      snapOpenRef.current = false;
+      stopPolling();
       // snap.js blocked or failed to load: continue on Midtrans' hosted page.
       if (session?.redirectUrl) {
         window.location.assign(session.redirectUrl);
@@ -122,7 +186,7 @@ export function useMidtransSnap(checkoutId, { onPaid } = {}) {
       openingRef.current = false;
       if (mountedRef.current) setIsOpening(false);
     }
-  }, [checkoutId, checkStatus, refresh]);
+  }, [checkoutId, checkStatus, refresh, startPolling, stopPolling]);
 
   return { enabled: Boolean(config?.enabled), configLoaded: config !== undefined, pay, checkStatus, isOpening, isChecking };
 }

@@ -1,3 +1,4 @@
+import { takeInitialData } from '../lib/initialData';
 import { useQuery } from '@tanstack/react-query';
 import { configApi, categoryApi } from '../api';
 
@@ -12,6 +13,6 @@ export function useAppConfig() {
 
 /** Category tree: [{ id, name, slug, children: [...] }]. */
 export function useCategories() {
-  const q = useQuery({ queryKey: ['categories'], queryFn: categoryApi.tree, staleTime: 30 * 60_000 });
+  const q = useQuery({ queryKey: ['categories'], queryFn: categoryApi.tree, staleTime: 30 * 60_000, initialData: () => takeInitialData('categories', 'tree') });
   return { categories: q.data ?? [], ...q };
 }

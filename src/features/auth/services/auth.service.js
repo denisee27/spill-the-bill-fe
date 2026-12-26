@@ -9,8 +9,8 @@ export async function login({ email, password }) {
   return res.data;
 }
 
-export async function register({ name, email, password, phone, otp }) {
-  const res = await api.post('/auth/register', { name, email, password, phone, otp });
+export async function register({ name, email, password, phone, otp, termsVersion }) {
+  const res = await api.post('/auth/register', { name, email, password, phone, otp, termsVersion });
   return res.data;
 }
 
@@ -32,9 +32,10 @@ export async function logout() {
   }
 }
 
+/** The signed-in user, or null for guests. */
 export async function getMe() {
-  const res = await api.get('/auth/me');
-  return res.data;
+  const res = await api.get('/auth/session');
+  return res.data?.data ?? null;
 }
 
 export async function updateProfile({ phone }) {
@@ -49,5 +50,10 @@ export async function resetPassword({ email, otp, newPassword }) {
 
 export async function verifyAdmin2fa(tempToken, code) {
   const res = await api.post('/auth/admin/verify-2fa', { tempToken, code });
+  return res.data;
+}
+
+export async function verifyLoginLink(token) {
+  const res = await api.post('/auth/login-link/verify', { token });
   return res.data;
 }

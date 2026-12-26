@@ -6,15 +6,15 @@ import { adminApi } from '../../../shared/api';
 import { PageHeader, ErrorState, StatusPill, KeyValue, Notice, Avatar, DetailPageSkeleton } from '../../../shared/ui';
 import { formatRupiah, formatWIB, formatWeight, mediaUrl } from '../../../shared/lib/format';
 import { ORDER_STATUS, CASE_STATUS } from '../../../shared/lib/status';
-import { Section, UserLink } from '../components/AdminKit';
+import { Section, UserLink, CopyButton } from '../components/AdminKit';
 import { RESOLUTION_LABEL, reasonLabel } from '../components/caseLabels';
 
 const PAYMENT_TONE = { PAID: 'green', PENDING: 'amber', FAILED: 'red', EXPIRED: 'gray', CANCELLED: 'gray', REFUNDED: 'gray', PARTIALLY_REFUNDED: 'gray' };
 const PAYMENT_STATUS = Object.fromEntries(Object.entries(PAYMENT_TONE).map(([k, tone]) => [k, { label: k.replace('_', ' ').toLowerCase(), tone }]));
 const LEDGER_TYPE = {
-  ORDER_RELEASE: 'Earnings released',
+  ORDER_RELEASE: 'Added to seller earnings',
   REFUND_CREDIT: 'Refund',
-  RETURN_POSTAGE: 'Return postage',
+  RETURN_POSTAGE: 'Return shipping cost',
 };
 
 function Address({ a }) {
@@ -131,7 +131,10 @@ export default function AdminOrderPage() {
               <ul className="divide-y divide-dark-100 text-sm">
                 {o.payments.map((p) => (
                   <li key={p.providerOrderId} className="flex flex-wrap items-center gap-3 py-2">
-                    <span className="font-mono text-xs">{p.providerOrderId}</span>
+                    <span className="flex min-w-0 flex-col">
+                      <span className="flex items-center gap-1 font-mono text-xs">Order ID {p.providerOrderId} <CopyButton text={p.providerOrderId} label="Copy Midtrans order ID" /></span>
+                      {p.transactionId && <span className="flex items-center gap-1 font-mono text-[11px] text-dark-500">Transaction ID {p.transactionId} <CopyButton text={p.transactionId} label="Copy Midtrans transaction ID" /></span>}
+                    </span>
                     <StatusPill map={PAYMENT_STATUS} status={p.status} />
                     <span className="text-xs text-dark-500">{p.paymentType ?? '—'}</span>
                     <span className="ml-auto font-bold">{formatRupiah(p.amount)}</span>
@@ -142,7 +145,8 @@ export default function AdminOrderPage() {
             ) : (
               <p className="text-sm text-dark-500">No payment attempts.</p>
             )}
-            <p className="mt-2 text-xs text-dark-500">One payment covers every order in the same checkout.</p>
+            {o.paidFromBalance > 0 && <p className="mt-2 text-sm"><strong>{formatRupiah(o.paidFromBalance)}</strong> of this order was paid from the buyer’s balance{o.payments?.some((p) => p.status === 'PAID') ? ', the rest by QRIS.' : ' (no QRIS payment).'}</p>}
+            <p className="mt-2 text-xs text-dark-500">IDs match the Midtrans dashboard. One payment covers every order in the same checkout.</p>
           </Section>
 
           <Section title="Money movements">
@@ -171,9 +175,10 @@ export default function AdminOrderPage() {
               o.freeShipping && ['Courier cost (seller pays)', formatRupiah(o.shippingCost)],
               ['Buyer paid', formatRupiah(o.total), true],
               [`Platform fee (${o.commissionRate}% of items)`, formatRupiah(o.commissionAmount)],
+              ...(o.feeBreakdown ? [o.feeBreakdown.processing, o.feeBreakdown.service].map((f) => [`  · ${f.label} ${f.percent}%`, formatRupiah(f.amount)]) : []),
               ['Seller earnings', formatRupiah(o.sellerEarnings), true],
               o.refundedAmount != null && o.refundedAmount > 0 && ['Refunded to buyer', formatRupiah(o.refundedAmount)],
-              o.releasedAt && ['Released to seller', formatWIB(o.releasedAt)],
+              o.releasedAt && ['Paid to seller', formatWIB(o.releasedAt)],
             ]} />
           </Section>
 

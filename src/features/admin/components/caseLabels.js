@@ -11,7 +11,7 @@ export const RETURN_REASONS = {
   NOT_RECEIVED: 'I did not receive the parcel',
   WRONG_ITEM: 'I received a different item',
   EMPTY_PARCEL: 'The parcel was empty',
-  NOT_AS_DESCRIBED: 'It has flaws or damage the seller did not mention',
+  NOT_AS_DESCRIBED: 'It has defects or damage the seller didn’t mention',
   MISSING_PARTS: 'Items or parts shown in the listing are missing',
   COUNTERFEIT: 'The item is not authentic',
   // Legacy (no longer selectable)
@@ -33,5 +33,5 @@ export const SELLER_DECISION_LABEL = {
   DECLINE: 'Declined the cancellation',
   ACCEPT_RETURN: 'Accepted the return',
   REFUND_NO_RETURN: 'Refunded without return',
-  REJECT: 'Disputed the claim with proof',
+  REJECT: 'Replied with their side and proof',
 };

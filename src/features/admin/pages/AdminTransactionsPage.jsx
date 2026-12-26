@@ -45,7 +45,12 @@ export default function AdminTransactionsPage() {
   );
 
   const columns = [
-    { key: 'id', label: 'Midtrans order ID', render: (t) => <span className="flex items-center gap-1 font-mono text-xs">{t.providerOrderId}<CopyButton text={t.providerOrderId} label="Copy Midtrans order ID" /></span> },
+    { key: 'id', label: 'Midtrans IDs', render: (t) => (
+      <span className="flex flex-col gap-0.5">
+        <span className="flex items-center gap-1 font-mono text-xs">{t.providerOrderId}<CopyButton text={t.providerOrderId} label="Copy Midtrans order ID" /></span>
+        {t.transactionId && <span className="flex items-center gap-1 font-mono text-[11px] text-dark-500" title="Midtrans transaction ID">{t.transactionId}<CopyButton text={t.transactionId} label="Copy Midtrans transaction ID" /></span>}
+      </span>
+    ) },
     { key: 'buyer', label: 'Buyer', render: (t) => <span className="text-xs">@{t.checkout?.buyer?.username ?? '—'}</span> },
     { key: 'orders', label: 'Orders', render: orders },
     { key: 'amount', label: 'Amount', className: 'text-right', render: (t) => <strong>{formatRupiah(t.amount)}</strong> },
@@ -64,7 +69,7 @@ export default function AdminTransactionsPage() {
       <Helmet><title>Transactions · Admin · Spill the Bill</title></Helmet>
       <PageHeader title="Transactions" subtitle={data ? `${data.total} payment ${data.total === 1 ? 'attempt' : 'attempts'}` : 'Midtrans payment attempts'} />
       <div className="mb-5 flex flex-col gap-3 sm:flex-row">
-        <SearchInput className="sm:max-w-sm sm:flex-1" value={q} onChange={(v) => set({ q: v })} placeholder="Midtrans order ID or @buyer" />
+        <SearchInput className="sm:max-w-sm sm:flex-1" value={q} onChange={(v) => set({ q: v })} placeholder="Midtrans order or transaction ID, order code, @buyer" />
         <Select className="sm:!w-52" value={status} onChange={(e) => set({ status: e.target.value })} aria-label="Status">
           <option value="">Any status</option>
           {Object.entries(PAYMENT_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}

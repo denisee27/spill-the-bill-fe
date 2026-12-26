@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { ArrowLeft, Clock, Info, Lock, Repeat, Zap } from 'lucide-react';
+import { ArrowLeft, Clock, Info, Lock, Repeat, Truck, Zap } from 'lucide-react';
 import { Modal } from '../../../shared/components/Modal';
 import { offerApi, errorMessage } from '../../../shared/api';
 import { useAppConfig } from '../../../shared/hooks/useAppConfig';
@@ -54,7 +54,7 @@ export function MakeOfferModal({ isOpen, onClose, product, minimumOffer }) {
 
   const validate = () => {
     if (amount === '' || !Number.isInteger(amount)) return 'Enter an amount.';
-    if (amount < min) return `That’s more than ${maxOff}% off. Try ${formatRupiah(min)} or higher.`;
+    if (amount < min) return `That’s too low for this item. Try ${formatRupiah(min)} or higher.`;
     if (amount >= product.price) return 'That’s the full price — just buy it instead.';
     return '';
   };
@@ -84,7 +84,7 @@ export function MakeOfferModal({ isOpen, onClose, product, minimumOffer }) {
           <Field
             label="Your price"
             error={error}
-            hint={amount && amount < product.price ? `${discount}% off the listed price · max ${maxOff}% off` : ``}
+            hint={amount && amount < product.price ? `${discount}% off the listed price` : ``}
           >
             <MoneyInput autoFocus value={amount} onChange={(v) => { setAmount(v); setError(''); }} error={!!error} className="text-lg" placeholder="Enter your price" />
           </Field>
@@ -98,7 +98,8 @@ export function MakeOfferModal({ isOpen, onClose, product, minimumOffer }) {
             </div>
           )}
           <ul className="space-y-2.5 rounded-2xl border-2 border-dark-100 p-4 text-sm text-dark-700">
-            <li className="flex gap-2.5"><Info size={16} className="mt-0.5 flex-shrink-0" /> Propose any price you like, as long as it’s no more than {maxOff}% off the listed price.</li>
+            <li className="flex gap-2.5 font-semibold text-ink"><Truck size={16} className="mt-0.5 flex-shrink-0" /> {product.freeShipping ? 'Free shipping: nothing is added for delivery.' : 'Your offer is for the item only. Shipping is added at checkout.'}</li>
+            <li className="flex gap-2.5"><Info size={16} className="mt-0.5 flex-shrink-0" /> Propose the price you’re happy to pay. The seller accepts, declines or counters.</li>
             <li className="flex gap-2.5"><Clock size={16} className="mt-0.5 flex-shrink-0" /> The seller has {ttl} days to accept, decline or counter.</li>
             <li className="flex gap-2.5"><Repeat size={16} className="mt-0.5 flex-shrink-0" /> Up to {maxCounters} counter prices in total — then it’s accept or decline.</li>
             <li className="flex gap-2.5"><Lock size={16} className="mt-0.5 flex-shrink-0" /> If the seller declines {rejectLimit} of your prices, you can’t negotiate on this item for 24 hours.</li>
@@ -117,7 +118,7 @@ export function MakeOfferModal({ isOpen, onClose, product, minimumOffer }) {
             {discount > 0 && <p className="mt-1 text-sm font-semibold text-dark-600">{discount}% below the listed price</p>}
           </div>
           <p className="text-sm text-dark-600">
-            If the seller accepts, you can check out at this price. You only pay when you check out — and shipping is added then.
+            If the seller accepts, you can check out at this price. You only pay when you check out.
           </p>
           <div className="flex gap-2">
             <Button variant="ghost" className="flex-1" onClick={() => setStep(1)} disabled={send.isPending}>

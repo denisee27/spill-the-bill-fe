@@ -50,7 +50,7 @@ export function Navbar({ user, cartCount = 0, onSearchChange, searchValue = '', 
 
             {/* Logo */}
             <Link to="/home" className="flex items-center gap-2 flex-shrink-0">
-              <img src="/logo.png" alt="Spill the Bill" className="w-7 h-7 object-contain" />
+              <img src="/logo-192.png" alt="Spill the Bill" className="w-7 h-7 object-contain" />
               <span className="font-bold text-dark-900 text-base hidden sm:block">
                 Spill the <span className="text-brand-800">Bill</span>
               </span>

@@ -51,7 +51,7 @@ export const timeLeft = (value, now = Date.now()) => {
 };
 
 // Local uploads are served by the API at /uploads; when the API is on another origin, use it.
-const API_ORIGIN = (() => {
+export const API_ORIGIN = (() => {
   const api = import.meta.env.VITE_API_URL;
   try {
     return api && /^https?:/.test(api) ? new URL(api).origin : '';
@@ -65,6 +65,31 @@ export const mediaUrl = (path) => {
   if (!path || typeof path !== 'string') return null;
   if (/^(https?:|blob:|data:)/.test(path)) return path;
   return `${API_ORIGIN}/uploads/${path.replace(/^\/?(uploads\/)?/, '')}`;
+};
+
+/** Long sides of the smaller copies the backend saves next to every photo (media.service MEDIA_LIMITS). */
+const THUMB_LONG_SIDE = 600;
+const MEDIUM_LONG_SIDE = 1000;
+
+/** Main product photo: thumbnail on phones, full size on large screens. Keep in sync with the backend SEO preload. */
+export const PRODUCT_IMAGE_SIZES = '(min-width: 1024px) 560px, 100vw';
+
+/**
+ * src/srcSet/size attributes for a stored photo so the browser picks the smallest file that
+ * looks sharp. Falls back to the plain URL when sizes are unknown.
+ */
+export const responsiveImage = (m) => {
+  const src = mediaUrl(m?.url);
+  if (!src) return {};
+  const { width: w, height: h } = m;
+  if (!w || !h) return { src };
+  const widthAt = (longSide) => Math.round(w * Math.min(1, longSide / Math.max(w, h)));
+  const candidates = [
+    m.posterUrl && m.posterUrl !== m.url && [mediaUrl(m.posterUrl), widthAt(THUMB_LONG_SIDE)],
+    m.mediumUrl && [mediaUrl(m.mediumUrl), widthAt(MEDIUM_LONG_SIDE)],
+  ].filter((c) => c && c[1] < w);
+  if (!candidates.length) return { src, width: w, height: h };
+  return { src, srcSet: [...candidates, [src, w]].map(([u, cw]) => `${u} ${cw}w`).join(', '), width: w, height: h };
 };
 
 export const formatWeight = (grams) => (grams >= 1000 ? `${(grams / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 })} kg` : `${grams} g`);

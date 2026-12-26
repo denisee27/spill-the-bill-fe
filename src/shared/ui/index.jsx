@@ -1,6 +1,6 @@
 // Small shared UI kit. Styling lives in index.css component classes (.btn, .input, .card, .pill…)
 // so every page looks the same. Import from 'src/shared/ui'.
-import { forwardRef, useEffect, useState } from 'react';
+import { createContext, forwardRef, useContext, useEffect, useId, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import clsx from 'clsx';
 import { ArrowLeft, Check, Loader2, Minus, PackageSearch, RefreshCw, ChevronLeft, ChevronRight } from 'lucide-react';
@@ -61,33 +61,52 @@ export function IconButton({ label, className, children, ...props }) {
 
 // ── Form fields ──────────────────────────────────────────────────────────────
 
+// Field gives its control an id, so the label, hint and error are announced with it.
+const FieldContext = createContext(null);
+const useFieldProps = (props, error) => {
+  const field = useContext(FieldContext);
+  if (!field) return {};
+  return {
+    id: props.id ?? field.id,
+    'aria-describedby': props['aria-describedby'] ?? field.describedBy,
+    'aria-invalid': props['aria-invalid'] ?? (error || field.invalid ? true : undefined),
+  };
+};
+
 export function Field({ label, error, hint, htmlFor, children, className, optional }) {
+  const auto = useId();
+  const id = htmlFor ?? auto;
+  const noteId = `${id}-note`;
+  const note = error || hint;
   return (
     <div className={className}>
       {label && (
-        <label htmlFor={htmlFor} className="label">
+        <label htmlFor={id} className="label">
           {label} {optional && <span className="font-medium normal-case tracking-normal text-dark-400">(optional)</span>}
         </label>
       )}
-      {children}
-      {error ? <p className="error-text">{error}</p> : hint ? <p className="hint">{hint}</p> : null}
+      <FieldContext.Provider value={{ id, describedBy: note ? noteId : undefined, invalid: !!error }}>{children}</FieldContext.Provider>
+      {error ? <p id={noteId} className="error-text">{error}</p> : hint ? <p id={noteId} className="hint">{hint}</p> : null}
     </div>
   );
 }
 
 export const Input = forwardRef(function Input({ className, error, ...props }, ref) {
-  return <input ref={ref} className={clsx('input', error && 'input-error', className)} {...props} />;
+  const a11y = useFieldProps(props, error);
+  return <input ref={ref} className={clsx('input', error && 'input-error', className)} {...props} {...a11y} />;
 });
 
 export const Textarea = forwardRef(function Textarea({ className, error, rows = 4, ...props }, ref) {
-  return <textarea ref={ref} rows={rows} className={clsx('input resize-y', error && 'input-error', className)} {...props} />;
+  const a11y = useFieldProps(props, error);
+  return <textarea ref={ref} rows={rows} className={clsx('input resize-y', error && 'input-error', className)} {...props} {...a11y} />;
 });
 
 export const Select = forwardRef(function Select({ className, error, children, ...props }, ref) {
+  const a11y = useFieldProps(props, error);
   return (
     <select ref={ref} className={clsx('input appearance-none bg-[length:16px] bg-[right_14px_center] bg-no-repeat pr-10', error && 'input-error', className)}
       style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%230b0b0f' stroke-width='2.5'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")" }}
-      {...props}>
+      {...props} {...a11y}>
       {children}
     </select>
   );
@@ -98,6 +117,7 @@ export const Select = forwardRef(function Select({ className, error, children, .
  * Shows "150.000" while typing; the "Rp" prefix is drawn inside the field.
  */
 export const MoneyInput = forwardRef(function MoneyInput({ value, onChange, className, error, ...props }, ref) {
+  const a11y = useFieldProps(props, error);
   const shown = value === '' || value == null || Number.isNaN(value) ? '' : Number(value).toLocaleString('id-ID');
   return (
     <div className="relative">
@@ -113,6 +133,7 @@ export const MoneyInput = forwardRef(function MoneyInput({ value, onChange, clas
           onChange?.(Number.isNaN(n) ? '' : n);
         }}
         {...props}
+        {...a11y}
       />
     </div>
   );

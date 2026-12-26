@@ -7,6 +7,7 @@ import { Button, Field, Input, Notice, Select } from '../../../shared/ui';
 import { ConfirmModal } from '../../../shared/components/ConfirmModal';
 import { formatWIB } from '../../../shared/lib/format';
 import { BANKS } from '../lib/banks';
+import { PasswordConfirmField } from '../../../shared/components/PasswordConfirmField';
 
 const OTHER = '__other';
 
@@ -24,6 +25,7 @@ export function PayoutAccountForm({ current, onSaved, compact = false }) {
   const [accountHolder, setAccountHolder] = useState('');
   const [errors, setErrors] = useState({});
   const [confirming, setConfirming] = useState(false);
+  const [password, setPassword] = useState('');
 
   const hasCurrent = !!current;
   useEffect(() => {
@@ -39,21 +41,26 @@ export function PayoutAccountForm({ current, onSaved, compact = false }) {
       setAccountHolder(current.accountHolder ?? '');
     }
     setErrors({});
+    setPassword('');
     setEditing(true);
   };
 
   const bankName = bank === OTHER ? otherBank.trim() : bank;
 
   const save = useMutation({
-    mutationFn: () => accountApi.savePayoutAccount({ bankName, accountNumber: accountNumber.trim(), accountHolder: accountHolder.trim(), confirmed: true }),
+    mutationFn: () => accountApi.savePayoutAccount({ bankName, accountNumber: accountNumber.trim(), accountHolder: accountHolder.trim(), confirmed: true, password }),
     onSuccess: (saved) => {
       qc.invalidateQueries({ queryKey: ['seller-status'] });
       qc.invalidateQueries({ queryKey: ['wallet'] });
       toast.success(saved?.holdUntil ? 'Bank account changed. Withdrawals are paused for 24 hours.' : 'Bank account saved');
       setEditing(false);
+      setPassword('');
       onSaved?.(saved);
     },
-    onError: (err) => toast.error(errorMessage(err)),
+    onError: (err) => {
+      if (err?.response?.status === 403) setErrors((e) => ({ ...e, password: errorMessage(err) }));
+      toast.error(errorMessage(err));
+    },
   });
 
   const submit = (e) => {
@@ -62,6 +69,7 @@ export function PayoutAccountForm({ current, onSaved, compact = false }) {
     if (!bankName || bankName.length < 2) next.bank = 'Choose your bank';
     if (!/^\d{6,20}$/.test(accountNumber.trim())) next.accountNumber = 'Account number must be 6–20 digits';
     if (accountHolder.trim().length < 2) next.accountHolder = 'Enter the name on the account';
+    if (!password) next.password = 'Enter your password to save bank details.';
     setErrors(next);
     if (Object.keys(next).length === 0) setConfirming(true);
   };
@@ -115,6 +123,9 @@ export function PayoutAccountForm({ current, onSaved, compact = false }) {
               <Input value={accountHolder} onChange={(e) => setAccountHolder(e.target.value)} maxLength={80} error={errors.accountHolder} />
             </Field>
           </div>
+          <div className={compact ? '' : 'sm:max-w-sm'}>
+            <PasswordConfirmField value={password} onChange={(v) => { setPassword(v); setErrors((e) => ({ ...e, password: undefined })); }} error={errors.password} />
+          </div>
           {current && <Notice tone="gray">Changing your bank account pauses withdrawals for 24 hours to protect you from account takeovers.</Notice>}
           <div className="flex gap-2">
             <Button type="submit" loading={save.isPending}>Save bank account</Button>
@@ -134,7 +145,7 @@ export function PayoutAccountForm({ current, onSaved, compact = false }) {
               <p className="font-mono">{accountNumber}</p>
               <p>{accountHolder}</p>
             </div>
-            <p>Payouts go to this account. Changing it later pauses withdrawals for 24 hours.</p>
+            <p>Withdrawals go to this account. Changing it later pauses withdrawals for 24 hours.</p>
           </div>
         }
         confirmLabel="Yes, save it"

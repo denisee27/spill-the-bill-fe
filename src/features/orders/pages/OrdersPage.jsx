@@ -71,14 +71,14 @@ export default function OrdersPage({ role = 'buying' }) {
       />
 
       {query.isLoading ? (
-        <div className="grid gap-3 md:grid-cols-2">{Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-40" />)}</div>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">{Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-40" />)}</div>
       ) : query.error ? (
         <ErrorState error={query.error} onRetry={query.refetch} />
       ) : !query.data.items.length ? (
         <EmptyState {...cfg.empty} />
       ) : (
         <>
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {query.data.items.map((o) => <OrderCard key={o.id} order={o} role={role} />)}
           </div>
           <Pagination page={page} totalPages={totalPages} onChange={(p) => { setPage(p); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />

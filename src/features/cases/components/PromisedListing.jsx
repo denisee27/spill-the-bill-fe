@@ -1,9 +1,10 @@
 import { AlertTriangle, CheckCircle2, HelpCircle } from 'lucide-react';
 import { CONDITION_LABEL } from '../../discover/constants';
+import { DefectPhotos } from '../../discover/components/DefectPhotos';
 
 /**
- * What the listing promised when the buyer paid (condition + disclosed flaws), snapshotted
- * on the order. This is the yardstick for "not as described": flaws listed here can't be claimed.
+ * What the listing promised when the buyer paid (condition + listed defects), snapshotted
+ * on the order. This is the yardstick for "not as described": defects listed here can't be claimed.
  */
 export function PromisedListing({ items = [], className = '' }) {
   if (!items.length) return null;
@@ -20,15 +21,18 @@ export function PromisedListing({ items = [], className = '' }) {
             {i.hasFlaws ? (
               <p className="mt-1 flex gap-1.5 whitespace-pre-line text-amber-800">
                 <AlertTriangle size={15} className="mt-0.5 flex-shrink-0" />
-                <span><strong>Disclosed flaws:</strong> {i.flawNotes}</span>
+                <span><strong>Defects listed by the seller:</strong> {i.flawNotes}</span>
               </p>
+            ) : null}
+            {i.hasFlaws ? (
+              <DefectPhotos photos={i.defectPhotos} name={i.name} size={72} className="ml-5 mt-2" />
             ) : i.hasFlaws === false ? (
               <p className="mt-1 flex items-center gap-1.5 text-dark-700">
-                <CheckCircle2 size={15} className="flex-shrink-0 text-emerald-600" /> Seller declared no flaws
+                <CheckCircle2 size={15} className="flex-shrink-0 text-emerald-600" /> Seller said there are no defects
               </p>
             ) : (
               <p className="mt-1 flex items-center gap-1.5 text-dark-500">
-                <HelpCircle size={15} className="flex-shrink-0" /> Listed before flaw notes existed: judge by photos and description
+                <HelpCircle size={15} className="flex-shrink-0" /> Listed before defect notes existed: judge by the photos and description
               </p>
             )}
           </li>

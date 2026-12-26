@@ -6,13 +6,16 @@ import toast from 'react-hot-toast';
 import clsx from 'clsx';
 import { AlertTriangle, Ban, Banknote, Camera, Check, Info, Package, ScanSearch, Tag, Truck } from 'lucide-react';
 import { mediaApi, productApi, errorMessage } from '../../../shared/api';
-import { useAuth } from '../../auth/hooks/useAuth';
+import { useSellerIdentity } from '../../owner/useSellerIdentity';
 import { useAppConfig, useCategories } from '../../../shared/hooks/useAppConfig';
 import { Button, ErrorState, Field, Input, MoneyInput, Notice, PageHeader, Textarea, Toggle, FormPageSkeleton } from '../../../shared/ui';
 import { formatRupiah, formatWeight, mediaUrl } from '../../../shared/lib/format';
 import { MediaPicker } from '../components/MediaPicker';
 import { CategoryPicker } from '../components/CategoryPicker';
 import { CONDITION_HELP, PACKAGE_LABEL, findContactInfo, validateListing } from '../lib/listing';
+import { TermsCheckbox } from '../../legal/TermsCheckbox';
+import { TERMS_VERSION } from '../../legal/meta';
+import { salesFee, salesFeeLabel, feeSplit, FEE_NOTE } from '../../../shared/lib/fees';
 
 const EMPTY = {
   name: '', description: '', categoryId: '', condition: '', brand: '', size: '',
@@ -48,6 +51,7 @@ function ContactWarning({ text }) {
 }
 
 function ListingForm({ id }) {
+  const { owner, path } = useSellerIdentity();
   const editing = !!id;
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -59,10 +63,12 @@ function ListingForm({ id }) {
   const [form, setForm] = useState(EMPTY);
   const [photos, setPhotos] = useState([]);
   const [video, setVideo] = useState(null);
+  const [defectPhotos, setDefectPhotos] = useState([]);
   const [attachedIds, setAttachedIds] = useState(() => new Set());
   const [errors, setErrors] = useState({});
   const [submitted, setSubmitted] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const hydrated = useRef(false);
 
   // Edit mode: load the listing once.
@@ -79,7 +85,9 @@ function ListingForm({ id }) {
     setPhotos(media.filter((m) => m.type === 'IMAGE').map((m) => ({ key: m.id, id: m.id, url: m.url, posterUrl: m.posterUrl })));
     const v = media.find((m) => m.type === 'VIDEO');
     setVideo(v ? { key: v.id, id: v.id, status: v.status, url: v.url, posterUrl: v.posterUrl, error: v.error } : null);
-    setAttachedIds(new Set(media.map((m) => m.id)));
+    const defects = p.defectPhotos ?? [];
+    setDefectPhotos(defects.map((m) => ({ key: m.id, id: m.id, url: m.url, posterUrl: m.posterUrl })));
+    setAttachedIds(new Set([...media, ...defects].map((m) => m.id)));
   }, [existing.data]);
 
   // Warn before leaving with unsaved changes.
@@ -99,19 +107,21 @@ function ListingForm({ id }) {
   };
   const setPhotosDirty = (u) => { setDirty(true); setPhotos(u); };
   const setVideoDirty = (u) => { setDirty(true); setVideo(u); };
+  const setDefectPhotosDirty = (u) => { setDirty(true); setDefectPhotos(u); };
 
-  const uploading = photos.some((p) => p.uploading) || video?.status === 'UPLOADING';
+  const uploading = photos.some((p) => p.uploading) || defectPhotos.some((p) => p.uploading) || video?.status === 'UPLOADING';
   const presets = config?.packagePresets ?? DEFAULT_PRESETS;
   const conditions = config?.conditions ?? Object.keys(CONDITION_HELP).map((value) => ({ value, label: value.replace('_', ' ').toLowerCase() }));
-  const commissionPercent = config?.commissionPercent ?? 5;
 
   // Re-validate live after the first submit attempt.
   useEffect(() => {
-    if (submitted) setErrors(validateListing(form, { photos, video, uploading }));
-  }, [form, photos, video, uploading, submitted]);
+    if (submitted) setErrors(validateListing(form, { photos, video, uploading, defectPhotos }));
+  }, [form, photos, video, uploading, defectPhotos, submitted]);
 
   const price = Number.isInteger(form.price) ? form.price : 0;
-  const commission = Math.round((price * commissionPercent) / 100);
+  // Owner Signature sells with no platform fee.
+  const split = feeSplit(owner ? { commissionPercent: 0 } : config);
+  const commission = salesFee(price, split);
   const earnings = price - commission;
 
   const buildBody = () => {
@@ -130,7 +140,9 @@ function ListingForm({ id }) {
       freeShipping: form.freeShipping,
       weightGrams: Number(form.weightGrams),
       packageSize: form.packageSize,
+      termsVersion: TERMS_VERSION,
       mediaIds: [...photos.filter((p) => p.id && !p.error).map((p) => p.id), ...(video?.id && video.status !== 'FAILED' ? [video.id] : [])],
+      defectMediaIds: form.hasFlaws ? defectPhotos.filter((p) => p.id && !p.error).map((p) => p.id) : [],
     };
     if (form.packageSize === 'CUSTOM') Object.assign(body, { lengthCm: Number(form.lengthCm), widthCm: Number(form.widthCm), heightCm: Number(form.heightCm) });
     return body;
@@ -144,15 +156,16 @@ function ListingForm({ id }) {
       qc.invalidateQueries({ queryKey: ['products'] });
       qc.invalidateQueries({ queryKey: ['product'] });
       toast.success(editing ? 'Changes saved' : 'Your item is live!');
-      navigate(`/p/${res.slug}`);
+      navigate(owner ? path('/sell') : `/p/${res.slug}`);
     },
     onError: (err) => toast.error(errorMessage(err)),
   });
 
   const submit = (e) => {
     e.preventDefault();
+    if (!acceptedTerms || save.isPending) return;
     setSubmitted(true);
-    const next = validateListing(form, { photos, video, uploading });
+    const next = validateListing(form, { photos, video, uploading, defectPhotos });
     setErrors(next);
     if (Object.keys(next).length) {
       toast.error(Object.values(next)[0]);
@@ -165,6 +178,11 @@ function ListingForm({ id }) {
 
   const cover = photos.find((p) => !p.error && (p.preview || p.url));
   const coverSrc = cover ? cover.preview || mediaUrl(cover.posterUrl || cover.url) : null;
+  const listingAgreement = (
+    <TermsCheckbox checked={acceptedTerms} onChange={setAcceptedTerms} disabled={save.isPending}>
+      I have the right to sell this item, have accurately described its condition and defects, and agree to the
+    </TermsCheckbox>
+  );
 
   if (editing && existing.isLoading) return <FormPageSkeleton sections={4} />;
   if (editing && existing.error) return <div className="page"><ErrorState error={existing.error} onRetry={existing.refetch} /></div>;
@@ -172,7 +190,7 @@ function ListingForm({ id }) {
   if (editing && existing.data?.status === 'REMOVED') {
     return (
       <div className="page max-w-2xl">
-        <PageHeader back="/sell" title="Edit listing" />
+        <PageHeader back={path('/sell')} title="Edit listing" />
         <Notice tone="red" icon={Ban} title="This listing was taken down by Spill the Bill">
           {existing.data.removedReason ? `Reason: ${existing.data.removedReason}. ` : ''}Taken-down listings cannot be edited. Contact support if you think this is a mistake.
         </Notice>
@@ -191,7 +209,7 @@ function ListingForm({ id }) {
       <form onSubmit={submit} noValidate className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <div className="space-y-5">
           <div {...mark('media')}>
-            <Section icon={Camera} title="Photos & video" subtitle="Up to 8 photos. Show the front, back, labels and any flaws.">
+            <Section icon={Camera} title="Photos & video" subtitle="Up to 8 photos. Show the front, back and labels. Defect close-ups go in the Defects section.">
               <MediaPicker
                 photos={photos}
                 setPhotos={setPhotosDirty}
@@ -247,7 +265,7 @@ function ListingForm({ id }) {
               </div>
             </div>
             <div {...mark('description')}>
-              <Field label="Description" error={err('description')} hint={`${form.description.trim().length}/3000 · Measurements, fabric, fit, flaws, why you're selling.`}>
+              <Field label="Description" error={err('description')} hint={`${form.description.trim().length}/3000 · Measurements, fabric, fit, why you're selling.`}>
                 <Textarea rows={6} value={form.description} onChange={(e) => set('description')(e.target.value)} maxLength={3000} placeholder="Pit to pit 52 cm, length 70 cm. Soft cotton, fits true to size. Tiny mark on the sleeve (see photo 4)." error={err('description')} />
               </Field>
               {!err('description') && <ContactWarning text={form.description} />}
@@ -257,13 +275,13 @@ function ListingForm({ id }) {
           <div {...mark('flaws')}>
             <Section
               icon={ScanSearch}
-              title="Flaws"
-              subtitle="Preloved items can’t be returned for change of mind or fit. Buyers can only claim when the item doesn’t match your listing, so mention every flaw and show it in a photo."
+              title="Defects"
+              subtitle="Preloved items can’t be returned for change of mind or fit. Buyers can only claim when the item doesn’t match your listing, so mention every defect and show it in a photo."
             >
-              <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Does the item have flaws?">
+              <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Does the item have defects?">
                 {[
-                  [false, 'No flaws', 'I checked: no stains, holes, tears, missing parts or defects.'],
-                  [true, 'Has flaws', 'Stains, pilling, fading, scratches, missing buttons… anything a buyer should know.'],
+                  [false, 'No defects', 'I checked: no stains, holes, tears, missing parts or other damage.'],
+                  [true, 'Has defects', 'Stains, fabric pilling (small fuzz balls), fading, scratches, missing buttons… anything a buyer should know.'],
                 ].map(([value, label, help]) => {
                   const on = form.hasFlaws === value;
                   return (
@@ -287,22 +305,40 @@ function ListingForm({ id }) {
                 })}
               </div>
               {form.hasFlaws && (
-                <Field label="What and where" hint={`${form.flawNotes.trim().length}/1000 · One flaw per line helps buyers scan it.`}>
+                <Field label="What and where" hint={`${form.flawNotes.trim().length}/1000 · One defect per line is easiest to read.`}>
                   <Textarea
                     rows={4}
                     autoFocus={!editing}
                     value={form.flawNotes}
                     onChange={(e) => set('flawNotes')(e.target.value)}
                     maxLength={1000}
-                    placeholder={'Small stain on the left sleeve (photo 3)\nLight pilling under the arms\nSecond button replaced with a similar one'}
+                    placeholder={'Small stain on the left sleeve (photo 3)\nSmall fuzz balls (pilling) under the arms\nSecond button replaced with a similar one'}
                     error={err('flaws')}
                   />
                 </Field>
               )}
               {err('flaws') && <p className="error-text">{err('flaws')}</p>}
+              {form.hasFlaws && (
+                <div {...mark('defectPhotos')}>
+                  <p className="label">Defect photos</p>
+                  <p className="-mt-0.5 mb-2 text-xs text-dark-500">Close-ups of each defect, 1–{limits?.maxDefectPhotos ?? 4} photos. Buyers see them next to your notes.</p>
+                  <MediaPicker
+                    photos={defectPhotos}
+                    setPhotos={setDefectPhotosDirty}
+                    attachedIds={attachedIds}
+                    videoAvailable={false}
+                    maxImages={limits?.maxDefectPhotos ?? 4}
+                    showCover={false}
+                    photoLabel="Defect photo"
+                    addLabel="Add defect photos"
+                    hint="Get close and use good light so the defect is easy to see. JPG, PNG or WebP up to 10 MB."
+                    error={err('defectPhotos')}
+                  />
+                </div>
+              )}
               {form.hasFlaws === false && (
                 <p className="flex items-start gap-1.5 text-xs text-dark-500">
-                  <Info size={13} className="mt-0.5 flex-shrink-0" /> If the buyer finds a flaw you didn’t mention, they can claim a refund with their unboxing video.
+                  <Info size={13} className="mt-0.5 flex-shrink-0" /> If the buyer finds a defect you didn’t mention, they can ask for a refund with an unboxing video or photos.
                 </p>
               )}
             </Section>
@@ -329,7 +365,7 @@ function ListingForm({ id }) {
             />
           </Section>
 
-          <Section icon={Truck} title="Shipping" subtitle="Used to calculate postage. Buyers pay shipping unless you make it free.">
+          <Section icon={Truck} title="Shipping" subtitle="Used to calculate the shipping cost. Buyers pay shipping unless you make it free.">
             <div {...mark('weightGrams')}>
               <Field label="Weight (packed)" error={err('weightGrams')} hint={form.weightGrams ? `≈ ${formatWeight(Number(form.weightGrams) || 0)}` : 'Weigh it in its packaging if you can.'}>
                 <div className="relative">
@@ -375,13 +411,14 @@ function ListingForm({ id }) {
               checked={form.freeShipping}
               onChange={set('freeShipping')}
               label="Free shipping"
-              description="You pay the postage — it's deducted from your earnings. Free-shipping items stand out in search."
+              description={owner ? 'Spill the Bill pays the courier. Free-shipping items stand out in search.' : "You pay the shipping cost — it's deducted from your earnings. Free-shipping items stand out in search."}
             />
           </Section>
 
           <div className="lg:hidden">
-            <SummaryCard price={price} commission={commission} earnings={earnings} commissionPercent={commissionPercent} freeShipping={form.freeShipping} coverSrc={coverSrc} name={form.name} />
-            <Button type="submit" size="lg" pop className="mt-4 w-full" loading={save.isPending} disabled={uploading}>
+            <SummaryCard owner={owner} price={price} fee={{ percent: split.totalPercent, amount: commission }} earnings={earnings} freeShipping={form.freeShipping} coverSrc={coverSrc} name={form.name} />
+            <div className="mt-4">{listingAgreement}</div>
+            <Button type="submit" size="lg" pop className="mt-4 w-full" loading={save.isPending} disabled={uploading || !acceptedTerms}>
               {uploading ? 'Uploading…' : editing ? 'Save changes' : 'Publish listing'}
             </Button>
           </div>
@@ -389,8 +426,9 @@ function ListingForm({ id }) {
 
         <aside className="hidden lg:block">
           <div className="sticky top-24 space-y-4">
-            <SummaryCard price={price} commission={commission} earnings={earnings} commissionPercent={commissionPercent} freeShipping={form.freeShipping} coverSrc={coverSrc} name={form.name} />
-            <Button type="submit" size="lg" pop className="w-full" loading={save.isPending} disabled={uploading}>
+            <SummaryCard owner={owner} price={price} fee={{ percent: split.totalPercent, amount: commission }} earnings={earnings} freeShipping={form.freeShipping} coverSrc={coverSrc} name={form.name} />
+            {listingAgreement}
+            <Button type="submit" size="lg" pop className="w-full" loading={save.isPending} disabled={uploading || !acceptedTerms}>
               {uploading ? 'Uploading…' : editing ? 'Save changes' : 'Publish listing'}
             </Button>
             {Object.keys(errors).length > 0 && submitted && (
@@ -407,7 +445,7 @@ function ListingForm({ id }) {
   );
 }
 
-function SummaryCard({ price, commission, earnings, commissionPercent, freeShipping, coverSrc, name }) {
+function SummaryCard({ owner, price, fee, earnings, freeShipping, coverSrc, name }) {
   return (
     <div className="card-pop overflow-hidden">
       <div className="flex gap-3 border-b-2 border-dark-100 p-4">
@@ -421,15 +459,24 @@ function SummaryCard({ price, commission, earnings, commissionPercent, freeShipp
       </div>
       <div className="space-y-2 p-4 text-sm">
         <div className="flex justify-between"><span className="text-dark-500">Item price</span><span className="font-semibold">{formatRupiah(price)}</span></div>
-        <div className="flex justify-between"><span className="text-dark-500">Fee ({commissionPercent}%)</span><span className="font-semibold">− {formatRupiah(commission)}</span></div>
-        {freeShipping && <div className="flex justify-between"><span className="text-dark-500">Postage (you pay)</span><span className="font-semibold">− depends on buyer</span></div>}
+        {owner ? (
+          <div className="flex justify-between gap-3"><span className="text-dark-500">Fees (Owner Signature)</span><span className="whitespace-nowrap font-semibold">Rp0</span></div>
+        ) : (
+          <div>
+            <div className="flex justify-between gap-3"><span className="text-dark-500">{salesFeeLabel(fee.percent)}</span><span className="whitespace-nowrap font-semibold">− {formatRupiah(fee.amount)}</span></div>
+            <p className="mt-0.5 text-xs text-dark-500">{FEE_NOTE}</p>
+          </div>
+        )}
+        {freeShipping && <div className="flex justify-between"><span className="text-dark-500">Shipping cost (you pay)</span><span className="font-semibold">− depends on buyer</span></div>}
         <div className="flex items-center justify-between border-t-2 border-dark-100 pt-2">
-          <span className="font-bold">You earn</span>
-          <span className="font-display text-lg font-extrabold">{freeShipping ? '≈ ' : ''}{formatRupiah(earnings)}{freeShipping ? ' − postage' : ''}</span>
+          <span className="font-bold">{owner ? 'Spill the Bill receives' : 'You earn'}</span>
+          <span className="font-display text-lg font-extrabold">{freeShipping ? '≈ ' : ''}{formatRupiah(earnings)}{freeShipping ? ' − shipping cost' : ''}</span>
         </div>
         <p className="flex gap-1.5 pt-1 text-xs text-dark-500">
           <Info size={13} className="mt-0.5 flex-shrink-0" />
-          {freeShipping ? 'Postage is taken from this amount when the order completes.' : 'Shipping is paid by the buyer and passed on to you in full.'} Money is released when the buyer confirms the order.
+          {owner
+            ? `${freeShipping ? 'You pay the courier yourself. ' : 'Shipping is paid by the buyer. '}The full amount stays in the Midtrans balance (no wallet, no withdrawal).`
+            : `${freeShipping ? 'The shipping cost is taken from this amount when the order completes.' : 'Shipping is paid by the buyer and passed on to you in full.'} You get the money when the buyer confirms the order.`}
         </p>
       </div>
     </div>
@@ -438,7 +485,7 @@ function SummaryCard({ price, commission, earnings, commissionPercent, freeShipp
 
 export default function ListingFormPage() {
   const { id } = useParams();
-  const { isSeller } = useAuth();
+  const { isSeller } = useSellerIdentity();
   const key = useMemo(() => id ?? 'new', [id]);
   if (!isSeller) return <Navigate to="/sell/setup" replace state={{ notice: 'Set up your seller profile before listing items.' }} />;
   return <ListingForm key={key} id={id} />;

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { AlertCircle, Minus, Plus, ShoppingBag, Trash2, Truck } from 'lucide-react';
+import { AlertCircle, Clock, Minus, Plus, ShoppingBag, Trash2, Truck } from 'lucide-react';
 import { useCart, useCartMutations, useCartSelection } from '../../cart';
 import { Avatar, Button, Checkbox, EmptyState, ErrorState, PageHeader, Price, ListPageSkeleton } from '../../../shared/ui';
 import { ConfirmModal } from '../../../shared/components/ConfirmModal';
@@ -27,6 +27,8 @@ function QuantityStepper({ item, onChange, busy }) {
 
 function CartItem({ item, selected, onSelect, onRemove, onQuantity, busy }) {
   const unavailable = !!item.unavailableReason;
+  // Held by the viewer's own unpaid order: not "unavailable", just waiting for their payment.
+  const paying = !!item.pendingCheckoutId;
   return (
     <li className="flex items-start gap-3 py-4" data-reveal>
       <div className="flex h-24 items-center">
@@ -34,12 +36,12 @@ function CartItem({ item, selected, onSelect, onRemove, onQuantity, busy }) {
           checked={!unavailable && selected}
           disabled={unavailable}
           onChange={onSelect}
-          label={unavailable ? `${item.name} can't be checked out` : `Select ${item.name} for checkout`}
+          label={paying ? `${item.name} is in your unpaid order` : unavailable ? `${item.name} can't be checked out` : `Select ${item.name} for checkout`}
         />
       </div>
       <Link to={`/p/${item.slug}`} className="flex-shrink-0">
         {item.image ? (
-          <img src={mediaUrl(item.image)} alt="" className={`h-24 w-24 rounded-2xl border-2 border-dark-100 object-cover ${unavailable ? 'opacity-50 grayscale' : ''}`} />
+          <img src={mediaUrl(item.image)} alt="" className={`h-24 w-24 rounded-2xl border-2 border-dark-100 object-cover ${unavailable && !paying ? 'opacity-50 grayscale' : ''}`} />
         ) : (
           <div className="h-24 w-24 rounded-2xl bg-dark-100" />
         )}
@@ -54,10 +56,15 @@ function CartItem({ item, selected, onSelect, onRemove, onQuantity, busy }) {
         <p className="mt-0.5 text-xs text-dark-500">{[item.size && `Size ${item.size}`, CONDITION_LABEL[item.condition]].filter(Boolean).join(' · ')}</p>
         <div className="mt-1.5 flex flex-wrap items-center gap-2">
           <Price amount={item.unitPrice} strike={item.dealOfferId ? item.listPrice : null} className="text-base" />
-          {item.dealOfferId && <span className="pill bg-lime-soft text-lime-900">Your deal</span>}
+          {item.dealOfferId && <span className="pill bg-lime-soft text-lime-900">Your accepted price</span>}
           {item.freeShipping && <span className="pill bg-sky2-soft text-sky-800">Free shipping</span>}
         </div>
-        {unavailable ? (
+        {paying ? (
+          <p className="mt-2 flex flex-wrap items-center gap-2 text-xs font-semibold text-dark-700">
+            <Clock size={14} /> Waiting for your payment
+            <Link to={`/checkout/${item.pendingCheckoutId}`} className="btn btn-sm btn-primary">Pay now</Link>
+          </p>
+        ) : unavailable ? (
           <p className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-red-600"><AlertCircle size={14} /> {item.unavailableReason}</p>
         ) : (
           <div className="mt-2"><QuantityStepper item={item} busy={busy} onChange={onQuantity} /></div>

@@ -3,9 +3,9 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Helmet } from 'react-helmet-async';
 import toast from 'react-hot-toast';
-import { Eye, EyeOff, ExternalLink, Heart, MessageSquareMore, Package, Pencil, Plus, RefreshCw, Settings, Store, Trash2, Wallet } from 'lucide-react';
+import { Eye, EyeOff, ExternalLink, Heart, LayoutDashboard, MessageSquareMore, Package, Pencil, Plus, RefreshCw, Settings, Store, Trash2, Wallet } from 'lucide-react';
 import { productApi, errorMessage } from '../../../shared/api';
-import { useAuth } from '../../auth/hooks/useAuth';
+import { useSellerIdentity } from '../../owner/useSellerIdentity';
 import { Avatar, Button, EmptyState, ErrorState, PageHeader, Pagination, Skeleton, StatusPill, Tabs } from '../../../shared/ui';
 import { ConfirmModal } from '../../../shared/components/ConfirmModal';
 import { formatRupiah, mediaUrl, plural, timeAgo } from '../../../shared/lib/format';
@@ -41,6 +41,7 @@ function NotSeller() {
 }
 
 function ListingCard({ item, onToggle, onDelete, busy }) {
+  const { path } = useSellerIdentity();
   const removed = item.status === 'REMOVED';
   return (
     <li data-reveal className="card flex flex-col overflow-hidden">
@@ -61,9 +62,11 @@ function ListingCard({ item, onToggle, onDelete, busy }) {
           <span>{timeAgo(item.createdAt)}</span>
         </p>
         {removed && item.removedReason && <p className="mt-2 rounded-xl bg-red-50 p-2 text-xs text-red-700"><strong>Removed:</strong> {item.removedReason}</p>}
+        {item.status === 'INACTIVE' && item.pausedReason === 'NO_REPLY' && <p className="mt-2 rounded-xl bg-amber-50 p-2 text-xs text-amber-800"><strong>Paused by us:</strong> you did not confirm it is still available. Turn it back on if it is.</p>}
+        {item.status === 'INACTIVE' && item.pausedReason === 'SOLD_ELSEWHERE' && <p className="mt-2 rounded-xl bg-dark-50 p-2 text-xs text-dark-600"><strong>Sold elsewhere.</strong> Add stock in Edit to sell it again.</p>}
         <div className="mt-auto flex flex-wrap gap-1.5 pt-3">
           {!removed && (
-            <Button size="sm" variant="outline" to={`/sell/${item.id}/edit`}>
+            <Button size="sm" variant="outline" to={path(`/sell/${item.id}/edit`)}>
               {item.status === 'SOLD_OUT' ? <><RefreshCw size={13} /> Restock</> : <><Pencil size={13} /> Edit</>}
             </Button>
           )}
@@ -83,7 +86,7 @@ function ListingCard({ item, onToggle, onDelete, busy }) {
 }
 
 function ShopView() {
-  const { user } = useAuth();
+  const { user, owner, path } = useSellerIdentity();
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
   const status = TABS.some((t) => t.value === params.get('status')) ? params.get('status') : 'ACTIVE';
@@ -127,22 +130,24 @@ function ShopView() {
     { label: 'Hidden', value: counts.INACTIVE ?? 0, bg: 'bg-sky2-soft' },
   ];
   const links = [
-    { to: '/sales', icon: Package, label: 'Sales' },
-    { to: '/offers?role=selling', icon: MessageSquareMore, label: 'Negotiations' },
-    { to: '/wallet', icon: Wallet, label: 'Wallet' },
-    { to: '/sell/setup', icon: Settings, label: 'Seller settings' },
+    { to: path('/sales'), icon: Package, label: 'Sales' },
+    { to: path('/offers?role=selling'), icon: MessageSquareMore, label: 'Negotiations' },
+    // Owner Signature money stays in the payment gateway: no wallet.
+    owner ? { to: path(''), icon: LayoutDashboard, label: 'To ship' } : { to: '/wallet', icon: Wallet, label: 'Wallet' },
+    { to: path('/sell/setup'), icon: Settings, label: owner ? 'Shop settings' : 'Seller settings' },
   ];
+  const title = owner ? 'Owner Signature shop' : 'My shop';
 
   return (
     <div className="page" ref={ref}>
-      <Helmet><title>My shop · Spill the Bill</title></Helmet>
+      <Helmet><title>{title} · Spill the Bill</title></Helmet>
       <PageHeader
-        title="My shop"
+        title={title}
         subtitle={<span className="inline-flex items-center gap-2"><Avatar user={user} size={22} /> @{user.username}</span>}
         actions={
           <>
             <Button variant="outline" to={`/u/${user.username}`}><ExternalLink size={15} /> Public profile</Button>
-            <Button to="/sell/new" pop><Plus size={16} /> List an item</Button>
+            <Button to={path('/sell/new')} pop><Plus size={16} /> List an item</Button>
           </>
         }
       />
@@ -176,7 +181,7 @@ function ShopView() {
           icon={Store}
           title={EMPTY_COPY[status].title}
           description={EMPTY_COPY[status].description}
-          action={status === 'ACTIVE' || status === 'SOLD_OUT' ? <Button to="/sell/new" pop><Plus size={16} /> List your first item</Button> : null}
+          action={status === 'ACTIVE' || status === 'SOLD_OUT' ? <Button to={path('/sell/new')} pop><Plus size={16} /> List your first item</Button> : null}
         />
       ) : (
         <>
@@ -220,6 +225,7 @@ function ShopView() {
 }
 
 export default function MyShopPage() {
-  const { isSeller } = useAuth();
+  const { isSeller, user } = useSellerIdentity();
+  if (!user) return <div className="page"><Skeleton className="h-40" /></div>;
   return isSeller ? <ShopView /> : <NotSeller />;
 }

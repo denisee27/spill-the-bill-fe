@@ -87,7 +87,7 @@ export default function AdminUserPage() {
           ]} />
         </Section>
 
-        <Section title="Payout account">
+        <Section title="Bank account for withdrawals">
           {u.payoutAccount ? (
             <>
               <KeyValue rows={[
@@ -97,7 +97,7 @@ export default function AdminUserPage() {
                 ['Last changed', formatWIB(u.payoutAccount.updatedAt)],
               ]} />
               {u.payoutAccount.holdUntil && new Date(u.payoutAccount.holdUntil) > new Date() && (
-                <Notice tone="amber" className="mt-3" title="Recently changed">Withdrawals are on hold until {formatWIB(u.payoutAccount.holdUntil)}.</Notice>
+                <Notice tone="amber" className="mt-3" title="Recently changed">Withdrawals are paused until {formatWIB(u.payoutAccount.holdUntil)}.</Notice>
               )}
             </>
           ) : (

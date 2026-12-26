@@ -1,17 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { HERO, goBackWithHero } from '../../../shared/lib/viewTransition';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Helmet } from 'react-helmet-async';
+import { Seo } from '../../../shared/components/SEO';
+import { productSeo } from '../seo';
+import { takeInitialData } from '../../../shared/lib/initialData';
 import toast from 'react-hot-toast';
 import clsx from 'clsx';
 import {
   AlertTriangle, CheckCircle2, ChevronRight, Clock, EyeOff, Flag, Loader2, Lock, MapPin, Package, Pencil, PlayCircle, Share2, ShieldCheck, ShoppingBag, Star, Tag, Truck, Video, Weight,
+  ArrowLeft,
 } from 'lucide-react';
 import { cartApi, productApi, errorMessage } from '../../../shared/api';
-import { formatDay, formatRupiah, formatWeight, formatWIB, mediaUrl } from '../../../shared/lib/format';
+import { formatDay, formatRupiah, formatWeight, formatWIB, mediaUrl, PRODUCT_IMAGE_SIZES, responsiveImage } from '../../../shared/lib/format';
 import { OFFER_STATUS } from '../../../shared/lib/status';
 import { Avatar, Button, EmptyState, Notice, ErrorState, StatusPill, ProductPageSkeleton } from '../../../shared/ui';
 import { ImageLightbox } from '../../../shared/components/ImageLightbox';
+import { DefectPhotos } from '../components/DefectPhotos';
 import { ConfirmModal } from '../../../shared/components/ConfirmModal';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { useAuthModal } from '../../../app/providers/AuthModalProvider';
@@ -19,13 +24,21 @@ import { useReveal } from '../../../shared/hooks/useReveal';
 import { FavoriteButton, ProductRow } from '../components/ProductCard';
 import { MakeOfferModal } from '../components/MakeOfferModal';
 import { ReportModal } from '../components/ReportModal';
+import { ShareModal } from '../components/ShareModal';
 import { RatingStars } from '../components/RatingStars';
 import { ReviewList } from '../components/ReviewList';
 import { PACKAGE_LABEL } from '../constants';
+import { OfficialName, OwnerBadge, SoldBySpillTheBill } from '../../owner/OwnerSignature';
 
 const ACTIVE_OFFER = ['PENDING_SELLER', 'PENDING_BUYER', 'ACCEPTED'];
 
-function Gallery({ media, name }) {
+// The main photo box is the "hero" the clicked card morphs into (see shared/lib/viewTransition).
+const heroProps = (preview) => ({
+  'data-vt-hero': '',
+  style: { viewTransitionName: HERO, ...(preview ? { backgroundImage: `url(${preview})`, backgroundSize: 'cover', backgroundPosition: 'center' } : {}) },
+});
+
+function Gallery({ media, name, preview }) {
   const [index, setIndex] = useState(0);
   const [lightbox, setLightbox] = useState(null);
   const images = media.filter((m) => m.type === 'IMAGE' && m.url);
@@ -33,12 +46,13 @@ function Gallery({ media, name }) {
   const current = media[Math.min(index, media.length - 1)];
 
   if (!media.length) {
-    return <div className="flex aspect-[4/5] items-center justify-center rounded-[2rem] bg-dark-100 text-sm font-semibold text-dark-400">No photos</div>;
+    return <div {...heroProps()} className="flex aspect-[4/5] items-center justify-center rounded-[2rem] bg-dark-100 text-sm font-semibold text-dark-400">No photos</div>;
   }
 
   return (
     <div className="lg:flex lg:flex-row-reverse lg:gap-4">
-      <div className="relative aspect-[4/5] flex-1 overflow-hidden rounded-[2rem] bg-dark-100">
+      {/* The card thumbnail (already cached) sits behind the first photo while the sharper one loads. */}
+      <div {...heroProps(index === 0 ? preview : null)} className="relative aspect-[4/5] flex-1 overflow-hidden rounded-[2rem] bg-dark-100">
         {current.type === 'VIDEO' ? (
           current.status === 'READY' ? (
             <video key={current.id} src={mediaUrl(current.url)} poster={mediaUrl(current.posterUrl) ?? undefined} controls playsInline preload="metadata" className="h-full w-full bg-ink object-contain" />
@@ -49,7 +63,15 @@ function Gallery({ media, name }) {
           )
         ) : (
           <button type="button" className="h-full w-full cursor-zoom-in" onClick={() => setLightbox(Math.max(0, images.findIndex((m) => m.id === current.id)))} aria-label="Open photo">
-            <img src={mediaUrl(current.url)} alt={name} className="h-full w-full object-cover" />
+            {/* First photo is usually the largest thing on screen: fetch it first, never lazily. */}
+            <img
+              {...responsiveImage(current)}
+              sizes={PRODUCT_IMAGE_SIZES}
+              alt={name}
+              fetchpriority={index === 0 ? 'high' : undefined}
+              decoding={index === 0 ? 'sync' : 'async'}
+              className="h-full w-full object-cover"
+            />
           </button>
         )}
         {media.length > 1 && (
@@ -69,7 +91,7 @@ function Gallery({ media, name }) {
               className={clsx('relative h-20 w-16 flex-shrink-0 overflow-hidden rounded-2xl border-2 transition-colors lg:h-24 lg:w-20', i === index ? 'border-ink' : 'border-transparent opacity-70 hover:opacity-100')}
             >
               {m.posterUrl || m.type === 'IMAGE' ? (
-                <img src={mediaUrl(m.posterUrl ?? m.url)} alt="" className="h-full w-full object-cover" />
+                <img src={mediaUrl(m.posterUrl ?? m.url)} alt="" width={80} height={96} loading="lazy" decoding="async" className="h-full w-full object-cover" />
               ) : (
                 <span className="flex h-full w-full items-center justify-center bg-ink" />
               )}
@@ -168,7 +190,18 @@ function BuyerPanel({ product, onOffer }) {
   if (sold) {
     return (
       <div className="space-y-3">
-        <Notice tone="gray" title="Sold">This one has found a new home. Check out similar items below.</Notice>
+        {product.sale?.state === 'RESERVED' && product.sale.mine ? (
+          <>
+            <Notice tone="sky" title="Waiting for your payment">You ordered this item. Pay before the time runs out, or it goes back on sale.</Notice>
+            <Button pop className="w-full" to={`/checkout/${product.sale.checkoutId}`}>Pay now</Button>
+          </>
+        ) : product.sale?.state === 'RESERVED' ? (
+          <Notice tone="amber" title="Someone is paying for it">Another buyer placed an order and is paying now. If they don’t pay in time it goes back on sale.</Notice>
+        ) : (
+          <Notice tone="gray" title="Sold">
+            {product.sale?.state === 'SOLD' ? `${product.sale.note}. ` : ''}This one has found a new home. Check out similar items below.
+          </Notice>
+        )}
         <Button variant="outline" className="w-full" to={product.category ? `/c/${product.category.slug}` : '/browse'}>Shop similar</Button>
       </div>
     );
@@ -178,7 +211,7 @@ function BuyerPanel({ product, onOffer }) {
     <div className="space-y-3">
       {viewer.dealPrice != null && (
         <div className="rounded-3xl border-2 border-ink bg-lime-soft p-4">
-          <p className="text-xs font-bold uppercase tracking-wide text-dark-600">Your deal</p>
+          <p className="text-xs font-bold uppercase tracking-wide text-dark-600">Your accepted price</p>
           <p className="h-display text-3xl">{formatRupiah(viewer.dealPrice)}</p>
           <p className="mt-1 text-xs text-dark-600">The seller accepted. It isn’t reserved — check out before someone else buys it.</p>
         </div>
@@ -216,20 +249,32 @@ function BuyerPanel({ product, onOffer }) {
           The seller declined 3 of your prices. You can negotiate again after {formatWIB(viewer.offerLockedUntil)}, or buy it now at the listed price.
         </Notice>
       )}
-      {product.negotiable && !offer && !viewer.offerLockedUntil && <p className="text-center text-xs text-dark-500">Negotiable · propose your price, up to {viewer.maxDiscountPercent ?? 70}% off</p>}
+      {product.negotiable && !offer && !viewer.offerLockedUntil && <p className="text-center text-xs text-dark-500">Negotiable · propose your own price</p>}
     </div>
   );
 }
 
 export default function ProductPage() {
   const { slug } = useParams();
-  const { user } = useAuth();
+  const location = useLocation();
+  const preview = location.state?.preview ?? null; // set by the product card that was tapped
+  const navigate = useNavigate();
+  // "default" = first page in this tab (e.g. opened from a shared link): Back goes to the shop instead.
+  const goBack = () => goBackWithHero(navigate, { slug, canGoBack: location.key !== 'default' });
+  const { user, isAdmin } = useAuth();
   const [offerOpen, setOfferOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const viewed = useRef(null);
   const { requireAuth } = useAuthModal();
 
-  const q = useQuery({ queryKey: ['product', slug, user?.id ?? 'guest'], queryFn: () => productApi.get(slug), retry: (n, err) => err?.response?.status !== 404 && n < 1 });
+  const q = useQuery({
+    queryKey: ['product', slug, user?.id ?? 'guest'],
+    queryFn: () => productApi.get(slug),
+    // The server-rendered HTML carries the guest view of this listing.
+    initialData: user ? undefined : () => takeInitialData('product', slug),
+    retry: (n, err) => err?.response?.status !== 404 && n < 1,
+  });
   const product = q.data;
 
   useEffect(() => {
@@ -246,7 +291,7 @@ export default function ProductPage() {
   const like = useQuery({ queryKey: ['products', likeParams], queryFn: () => productApi.browse(likeParams), enabled: !!product?.category?.slug });
   const revealRef = useReveal([product?.id]);
 
-  if (q.isLoading) return <ProductPageSkeleton />;
+  if (q.isLoading) return <ProductPageSkeleton preview={preview} heroProps={heroProps(preview?.image)} />;
   if (q.isError) {
     if (q.error?.response?.status === 404) {
       return (
@@ -259,42 +304,34 @@ export default function ProductPage() {
   }
 
   const { viewer = {}, seller, category } = product;
+  const official = !!seller?.isOfficial;
   const cover = product.media.find((m) => m.type === 'IMAGE');
-  const share = async () => {
-    const url = window.location.href;
-    try {
-      if (navigator.share) await navigator.share({ title: product.name, url });
-      else {
-        await navigator.clipboard.writeText(url);
-        toast.success('Link copied');
-      }
-    } catch {
-      /* cancelled */
-    }
-  };
   const moreItems = more.data?.items ?? [];
   const likeItems = (like.data?.items ?? []).filter((i) => i.seller?.id !== seller?.id || !moreItems.length);
 
   return (
     <div className="page" ref={revealRef}>
-      <Helmet>
-        <title>{`${product.name} · ${formatRupiah(product.price)} · Spill the Bill`}</title>
-        <meta name="description" content={product.description?.slice(0, 150)} />
-      </Helmet>
+      <Seo {...productSeo(product)} />
 
-      <nav className="mb-4 flex flex-wrap items-center gap-1 text-xs font-semibold text-dark-500" aria-label="Breadcrumb">
+      <div className="mb-4 flex items-center gap-3">
+      <button type="button" onClick={goBack} aria-label="Back" className="inline-flex h-9 flex-shrink-0 items-center gap-1.5 rounded-full border-2 border-ink bg-white pl-2.5 pr-3.5 text-sm font-bold shadow-pop-sm transition-transform hover:-translate-y-0.5 active:translate-y-0">
+        <ArrowLeft size={16} aria-hidden="true" /> Back
+      </button>
+      <nav className="flex min-w-0 flex-wrap items-center gap-1 text-xs font-semibold text-dark-500" aria-label="Breadcrumb">
         <Link to="/browse" className="hover:text-ink">Shop</Link>
         {category?.parent && (<><ChevronRight size={13} /><Link to={`/c/${category.parent.slug}`} className="hover:text-ink">{category.parent.name}</Link></>)}
         {category && (<><ChevronRight size={13} /><Link to={`/c/${category.slug}`} className="hover:text-ink">{category.name}</Link></>)}
       </nav>
+      </div>
 
       <div className="grid gap-8 lg:grid-cols-[1.15fr_1fr] lg:gap-12">
         <div className="lg:sticky lg:top-24 lg:self-start">
-          <Gallery key={product.id} media={product.media} name={product.name} />
+          <Gallery key={product.id} media={product.media} name={product.name} preview={preview?.image} />
         </div>
 
         <div>
           <div className="flex flex-wrap gap-1.5">
+            {official && <OwnerBadge />}
             <span className="sticker bg-white">{product.conditionLabel}</span>
             {product.size && <span className="sticker bg-lilac-soft">Size {product.size}</span>}
             {product.freeShipping && <span className="sticker bg-lime">Free shipping</span>}
@@ -306,15 +343,32 @@ export default function ProductPage() {
             <span className="h-display text-4xl">{formatRupiah(viewer.dealPrice ?? product.price)}</span>
             {viewer.dealPrice != null && viewer.dealPrice < product.price && <s className="pb-1 text-lg font-semibold text-dark-400">{formatRupiah(product.price)}</s>}
           </div>
-          <p className="mt-1 text-xs text-dark-500">+ shipping, calculated at checkout{product.stock > 1 ? ` · ${product.stock} available` : ''}</p>
+          <p className="mt-2 flex items-start gap-1.5 text-xs text-dark-600">
+            <Truck size={14} className="mt-px flex-shrink-0" aria-hidden="true" />
+            <span>
+              {product.freeShipping
+                ? 'Free shipping: the price already includes delivery.'
+                : 'Price doesn’t include shipping. Shipping is calculated at checkout.'}
+              {product.stock > 1 ? ` · ${product.stock} available` : ''}
+            </span>
+          </p>
+
+          {official && <SoldBySpillTheBill className="mt-5" />}
 
           <div className="mt-6">
-            {viewer.isOwner ? <OwnerPanel product={product} /> : <BuyerPanel product={product} onOffer={() => setOfferOpen(true)} />}
+            {isAdmin ? (
+              <Notice tone="sky" title="Preview as superadmin">
+                Superadmins can’t buy or make offers.{' '}
+                {official
+                  ? <Link to={`/admin/owner/sell/${product.id}/edit`} className="font-bold underline">Edit in Owner Signature</Link>
+                  : <Link to="/admin/listings" className="font-bold underline">Back to the admin panel</Link>}
+              </Notice>
+            ) : viewer.isOwner ? <OwnerPanel product={product} /> : <BuyerPanel product={product} onOffer={() => setOfferOpen(true)} />}
           </div>
 
           <div className="mt-4 flex items-center gap-1">
             {!viewer.isOwner && product.negotiable && !(viewer.offer && ACTIVE_OFFER.includes(viewer.offer.status)) && !viewer.offerLockedUntil && <FavoriteButton productId={product.id} withLabel count={product.favoriteCount} />}
-            <Button variant="ghost" size="sm" onClick={share}><Share2 size={15} /> Share</Button>
+            <Button variant="ghost" size="sm" onClick={() => setShareOpen(true)}><Share2 size={15} /> Share</Button>
             {!viewer.isOwner && (
               <Button variant="ghost" size="sm" onClick={() => { if (requireAuth(() => setReportOpen(true))) setReportOpen(true); }}>
                 <Flag size={15} /> Report
@@ -340,22 +394,23 @@ export default function ProductPage() {
             <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-dark-700">{product.description}</p>
           </section>
 
-          <section className="mt-8" aria-labelledby="flaws-heading">
-            <h2 id="flaws-heading" className="font-display text-xl font-extrabold">Flaws</h2>
+          <section className="mt-8" aria-labelledby="defects-heading">
+            <h2 id="defects-heading" className="font-display text-xl font-extrabold">Defects</h2>
             {product.hasFlaws ? (
               <div className="mt-3 flex gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50 p-4 text-sm">
                 <AlertTriangle size={18} className="mt-0.5 flex-shrink-0 text-amber-700" />
                 <div>
-                  <p className="font-bold text-amber-900">The seller noted these flaws</p>
+                  <p className="font-bold text-amber-900">The seller listed these defects</p>
                   <p className="mt-1 whitespace-pre-line leading-relaxed text-amber-900/90">{product.flawNotes}</p>
+                  <DefectPhotos photos={product.defectPhotos} name={product.name} className="mt-3" />
                 </div>
               </div>
             ) : product.hasFlaws === false ? (
               <p className="mt-2 flex items-center gap-2 text-sm text-dark-700">
-                <CheckCircle2 size={17} className="flex-shrink-0 text-emerald-600" /> The seller says this item has no flaws.
+                <CheckCircle2 size={17} className="flex-shrink-0 text-emerald-600" /> The seller says this item has no defects.
               </p>
             ) : (
-              <p className="mt-2 text-sm text-dark-500">The seller hasn’t listed any flaws. Check the photos and description carefully.</p>
+              <p className="mt-2 text-sm text-dark-500">The seller hasn’t said whether this item has defects. Check the photos and description carefully.</p>
             )}
           </section>
 
@@ -366,15 +421,15 @@ export default function ProductPage() {
               <li className="flex items-center gap-2"><MapPin size={16} /> Ships from {seller?.city ?? 'Indonesia'}</li>
               <li className="flex items-center gap-2"><Weight size={16} /> {formatWeight(product.weightGrams)}</li>
               <li className="flex items-center gap-2"><Package size={16} /> {PACKAGE_LABEL[product.packageSize] ?? 'Parcel'} · {product.lengthCm}×{product.widthCm}×{product.heightCm} cm</li>
-              <li className="flex items-center gap-2"><Clock size={16} /> Seller ships within 2 business days</li>
+              <li className="flex items-center gap-2"><Clock size={16} /> Seller ships within 3 days</li>
             </ul>
           </section>
 
           {seller && (
-            <Link to={`/u/${seller.username}`} className="mt-8 flex items-center gap-4 rounded-3xl border-2 border-dark-100 p-4 transition-colors hover:border-ink">
+            <Link to={`/u/${seller.username}`} className={clsx('mt-8 flex items-center gap-4 rounded-3xl border-2 p-4 transition-colors hover:border-ink', official ? 'owner-soft border-amber-400' : 'border-dark-100')}>
               <Avatar user={seller} size={52} />
               <div className="min-w-0 flex-1">
-                <p className="truncate font-bold">{seller.name}</p>
+                {official ? <p className="truncate"><OfficialName seller={seller} size={15} /></p> : <p className="truncate font-bold">{seller.name}</p>}
                 <p className="truncate text-sm text-dark-500">@{seller.username}</p>
                 <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold text-dark-600">
                   {seller.rating != null ? (
@@ -390,7 +445,7 @@ export default function ProductPage() {
             </Link>
           )}
 
-          <p className="mt-4 text-xs text-dark-400">Listed {formatDay(product.createdAt)} · {product.viewCount} views</p>
+          <p className="mt-4 text-xs text-dark-500">Listed {formatDay(product.createdAt)} · {product.viewCount} views</p>
         </div>
       </div>
 
@@ -427,10 +482,11 @@ export default function ProductPage() {
         <MakeOfferModal
           isOpen={offerOpen}
           onClose={() => setOfferOpen(false)}
-          product={{ id: product.id, name: product.name, price: product.price, image: cover?.posterUrl ?? cover?.url }}
+          product={{ id: product.id, name: product.name, price: product.price, freeShipping: product.freeShipping, image: cover?.posterUrl ?? cover?.url }}
           minimumOffer={viewer.minimumOffer}
         />
       )}
+      <ShareModal isOpen={shareOpen} onClose={() => setShareOpen(false)} product={product} />
       <ReportModal isOpen={reportOpen} onClose={() => setReportOpen(false)} productId={product.id} />
     </div>
   );

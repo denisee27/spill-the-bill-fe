@@ -7,8 +7,8 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
-        display: ['"Bricolage Grotesque"', 'Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        sans: ['Inter', '"Inter Fallback"', 'ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+        display: ['"Bricolage Grotesque"', '"Bricolage Grotesque Fallback"', 'Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
       },
       colors: {
         ink: '#0b0b0f',
@@ -36,8 +36,8 @@ export default {
           100: '#f3f4f6',
           200: '#e5e7eb',
           300: '#d1d5db',
-          400: '#9ca3af',
-          500: '#6b7280',
+          400: '#6b7280', // muted text: 4.8:1 on white (WCAG AA)
+          500: '#5f6673', // 4.5:1+ on dark-50/100 backgrounds
           600: '#4b5563',
           700: '#374151',
           800: '#1f2937',
@@ -48,6 +48,10 @@ export default {
       animation: {
         'fade-up':        'fadeUp 0.35s ease both',
         'fade-in':        'fadeIn 0.2s ease both',
+        // Dialogs: pop in (ease-out-expo), drop out quickly. Sheets slide from the bottom on phones.
+        'modal-in':       'modalIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) both',
+        'modal-out':      'modalOut 0.18s cubic-bezier(0.4, 0, 1, 1) both',
+        'fade-out':       'fadeOut 0.18s ease both',
         'slide-up':       'slideUp 0.3s cubic-bezier(0.16,1,0.3,1) both',
         'slide-down':     'slideDown 0.2s ease both',
         'slide-progress': 'slideProgress 1.2s ease-in-out infinite',
@@ -71,6 +75,9 @@ export default {
       keyframes: {
         fadeUp:        { from: { opacity: '0', transform: 'translateY(12px)' }, to: { opacity: '1', transform: 'none' } },
         fadeIn:        { from: { opacity: '0' }, to: { opacity: '1' } },
+        fadeOut:       { from: { opacity: '1' }, to: { opacity: '0' } },
+        modalIn:       { from: { opacity: '0', transform: 'translateY(16px) scale(0.97)' }, to: { opacity: '1', transform: 'none' } },
+        modalOut:      { from: { opacity: '1', transform: 'none' }, to: { opacity: '0', transform: 'translateY(10px) scale(0.98)' } },
         slideUp:       { from: { opacity: '0', transform: 'translateY(100%)' }, to: { opacity: '1', transform: 'none' } },
         slideDown:     { from: { opacity: '0', transform: 'translateY(-8px)' }, to: { opacity: '1', transform: 'none' } },
         slideProgress: { '0%': { transform: 'translateX(-100%)' }, '100%': { transform: 'translateX(350%)' } },

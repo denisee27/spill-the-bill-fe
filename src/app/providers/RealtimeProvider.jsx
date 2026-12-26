@@ -1,5 +1,4 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { io } from 'socket.io-client';
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { Bell } from 'lucide-react';
@@ -30,27 +29,38 @@ export function RealtimeProvider({ children }) {
 
   useEffect(() => {
     if (!user?.id) return undefined;
-    const socket = io(socketUrl(), { path: '/socket.io', withCredentials: true, transports: ['websocket', 'polling'], reconnectionDelayMax: 30_000 });
-    socketRef.current = socket;
-    const inv = (...keys) => keys.forEach((queryKey) => qc.invalidateQueries({ queryKey }));
-
-    socket.on('connect', () => setConnected(true));
-    socket.on('disconnect', () => setConnected(false));
-    socket.on('connect_error', () => setConnected(false));
-
-    socket.on('notification', (n) => {
-      inv(['notifications'], ['unread-count']);
-      if (n?.title) toast(n.message ? `${n.title} — ${n.message}` : n.title, { icon: <Bell size={19} strokeWidth={2.5} />, duration: 5000 });
+    // socket.io-client is only downloaded for signed-in users.
+    let cancelled = false;
+    let socket = null;
+    import('socket.io-client').then(({ io }) => {
+      if (cancelled) return;
+      socket = io(socketUrl(), { path: '/socket.io', withCredentials: true, transports: ['websocket', 'polling'], reconnectionDelayMax: 30_000 });
+      socketRef.current = socket;
+      listen(socket);
     });
-    socket.on('order:updated', (p) => inv(['orders'], ['order', p?.orderId], ['wallet'], ['order-counts']));
-    socket.on('offer:updated', (p) => inv(['offers'], ['offer', p?.offerId], ['product'], ['cart'], ['offer-counts']));
-    socket.on('case:updated', (p) => inv(['cases'], ['case', p?.caseId], ['order', p?.orderId]));
-    socket.on('checkout:updated', (p) => inv(['checkout', p?.checkoutId], ['checkout-pending'], ['orders'], ['cart'], ['cart-count']));
-    socket.on('admin:update', () => inv(['admin']));
+    const listen = (socket) => {
+      const inv = (...keys) => keys.forEach((queryKey) => qc.invalidateQueries({ queryKey }));
+
+      socket.on('connect', () => setConnected(true));
+      socket.on('disconnect', () => setConnected(false));
+      socket.on('connect_error', () => setConnected(false));
+
+      socket.on('notification', (n) => {
+        inv(['notifications'], ['unread-count']);
+        if (n?.title) toast(n.message ? `${n.title} — ${n.message}` : n.title, { icon: <Bell size={19} strokeWidth={2.5} />, duration: 5000 });
+      });
+      socket.on('order:updated', (p) => inv(['orders'], ['order', p?.orderId], ['wallet'], ['order-counts']));
+      socket.on('offer:updated', (p) => inv(['offers'], ['offer', p?.offerId], ['product'], ['cart'], ['offer-counts']));
+      socket.on('case:updated', (p) => inv(['cases'], ['case', p?.caseId], ['order', p?.orderId]));
+      socket.on('checkout:updated', (p) => inv(['checkout', p?.checkoutId], ['checkout-pending'], ['orders'], ['cart'], ['cart-count']));
+      // Admins also run the Owner Signature shop: its orders and offers refresh with admin updates.
+      socket.on('admin:update', () => inv(['admin'], ['owner'], ['orders'], ['order'], ['offers'], ['offer'], ['my-listings'], ['order-counts'], ['offer-counts']));
+    };
 
     return () => {
-      socket.removeAllListeners();
-      socket.disconnect();
+      cancelled = true;
+      socket?.removeAllListeners();
+      socket?.disconnect();
       socketRef.current = null;
       setConnected(false);
     };

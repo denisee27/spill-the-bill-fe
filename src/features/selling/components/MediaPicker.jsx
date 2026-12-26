@@ -22,7 +22,7 @@ const photoSrc = (p) => p.preview || mediaUrl(p.posterUrl || p.url);
  * video:  { key, id?, status: 'UPLOADING'|'PROCESSING'|'READY'|'FAILED', url?, posterUrl?, preview?, progress?, error? } | null
  * attachedIds: ids already saved on the listing (removing those only detaches them on save).
  */
-export function MediaPicker({ photos, setPhotos, video, setVideo, attachedIds, videoAvailable = true, maxImages = 8, error }) {
+export function MediaPicker({ photos, setPhotos, video, setVideo, attachedIds, videoAvailable = true, maxImages = 8, error, showCover = true, hint, photoLabel = 'Photo', addLabel }) {
   const inputRef = useRef(null);
   const videoInputRef = useRef(null);
   const [dragKey, setDragKey] = useState(null);
@@ -36,7 +36,7 @@ export function MediaPicker({ photos, setPhotos, video, setVideo, attachedIds, v
     if (!files.length) return;
     const room = maxImages - photos.length;
     if (room <= 0) {
-      toast.error(`Up to ${maxImages} photos per listing.`);
+      toast.error(showCover ? `Up to ${maxImages} photos per listing.` : `Up to ${maxImages} defect photos.`);
       return;
     }
     const accepted = [];
@@ -49,7 +49,7 @@ export function MediaPicker({ photos, setPhotos, video, setVideo, attachedIds, v
         accepted.push(f);
       }
     }
-    if (accepted.length > room) toast(`Only ${room} more photo${room === 1 ? '' : 's'} fit${room === 1 ? 's' : ''} — the rest were skipped.`, { icon: 'ℹ️' });
+    if (accepted.length > room) toast(`Only ${room} more photo${room === 1 ? '' : 's'} fit${room === 1 ? 's' : ''} — the rest were skipped.`);
     const items = accepted.slice(0, room).map((file) => ({ key: uid(), preview: URL.createObjectURL(file), uploading: true, progress: 0, file }));
     if (!items.length) return;
     setPhotos((list) => [...list, ...items]);
@@ -164,10 +164,10 @@ export function MediaPicker({ photos, setPhotos, video, setVideo, attachedIds, v
                 setDragKey(null);
               }}
               onDragEnd={() => setDragKey(null)}
-              className={clsx('group relative aspect-square overflow-hidden rounded-2xl border-2 bg-dark-50', i === 0 ? 'border-ink' : 'border-transparent', dragKey === p.key && 'opacity-40')}
+              className={clsx('group relative aspect-square overflow-hidden rounded-2xl border-2 bg-dark-50', showCover && i === 0 ? 'border-ink' : 'border-transparent', dragKey === p.key && 'opacity-40')}
             >
-              {photoSrc(p) && <img src={photoSrc(p)} alt={`Photo ${i + 1}`} className="h-full w-full object-cover" draggable={false} />}
-              {i === 0 && !p.error && <span className="sticker absolute left-1.5 top-1.5 bg-lime text-[10px]"><Star size={10} className="mr-0.5" /> Cover</span>}
+              {photoSrc(p) && <img src={photoSrc(p)} alt={`${photoLabel} ${i + 1}`} className="h-full w-full object-cover" draggable={false} />}
+              {showCover && i === 0 && !p.error && <span className="sticker absolute left-1.5 top-1.5 bg-lime text-[10px]"><Star size={10} className="mr-0.5" /> Cover</span>}
               {p.uploading && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-white/70">
                   <Loader2 size={20} className="animate-spin" />
@@ -200,7 +200,7 @@ export function MediaPicker({ photos, setPhotos, video, setVideo, attachedIds, v
                   </span>
                 </div>
               )}
-              {i > 0 && !p.error && !p.uploading && (
+              {showCover && i > 0 && !p.error && !p.uploading && (
                 <button type="button" onClick={() => move(i, 0)} className="absolute right-1.5 top-1.5 hidden rounded-full bg-white/95 px-2 py-0.5 text-[10px] font-bold shadow group-hover:block">
                   Make cover
                 </button>
@@ -215,18 +215,18 @@ export function MediaPicker({ photos, setPhotos, video, setVideo, attachedIds, v
               className="flex aspect-square flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dark-200 bg-white text-center text-xs font-bold text-dark-500 transition-colors hover:border-ink hover:text-ink"
             >
               <ImagePlus size={24} />
-              {photos.length ? 'Add more' : 'Add photos'}
+              {photos.length ? 'Add more' : (addLabel ?? 'Add photos')}
               <span className="font-medium text-dark-400">{photos.length}/{maxImages}</span>
             </button>
           )}
         </div>
         <p className="mt-3 text-xs text-dark-500">
-          Drag photos here or tap to add. JPG, PNG or WebP up to 10 MB. Drag to reorder — the first photo is the cover. Natural light and a plain background sell faster.
+          {hint ?? 'Drag photos here or tap to add. JPG, PNG or WebP up to 10 MB. Drag to reorder — the first photo is the cover. Natural light and a plain background sell faster.'}
         </p>
         <input ref={inputRef} type="file" accept={IMAGE_TYPES.join(',')} multiple hidden onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} />
       </div>
 
-      {videoAvailable && (
+      {videoAvailable && setVideo && (
         <div className="mt-4">
           {!video ? (
             <button type="button" onClick={() => videoInputRef.current?.click()} className="flex w-full items-center gap-3 rounded-2xl border-2 border-dashed border-dark-200 p-4 text-left transition-colors hover:border-ink">

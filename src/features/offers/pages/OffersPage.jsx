@@ -9,6 +9,7 @@ import { Avatar, Countdown, EmptyState, ErrorState, Pagination, Skeleton, Status
 import { formatRupiah, mediaUrl, timeAgo } from '../../../shared/lib/format';
 import { OFFER_STATUS } from '../../../shared/lib/status';
 import { useReveal } from '../../../shared/hooks/useReveal';
+import { useOwnerScope } from '../../owner/useSellerIdentity';
 
 const PER_PAGE = 20;
 
@@ -29,13 +30,14 @@ function OfferCard({ offer }) {
         {offer.product?.image && <img src={mediaUrl(offer.product.image)} alt="" className="h-full w-full object-cover" loading="lazy" />}
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex items-start justify-between gap-2">
-          <p className="line-clamp-2 text-sm font-bold">{offer.product?.name ?? 'Listing removed'}</p>
+        {/* Phones: status pill sits above the name so the name keeps the full width. */}
+        <div className="flex flex-col-reverse items-start gap-1 sm:flex-row sm:justify-between sm:gap-2">
+          <p className="line-clamp-2 min-w-0 text-sm font-bold">{offer.product?.name ?? 'Listing removed'}</p>
           <StatusPill map={OFFER_STATUS} status={offer.status} className="flex-shrink-0" />
         </div>
-        <div className="mt-1 flex items-baseline gap-2">
+        <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
           <span className="font-display text-xl font-extrabold">{formatRupiah(offer.dealPrice ?? offer.amount)}</span>
-          <span className="text-xs text-dark-500">price {formatRupiah(offer.listPrice)}</span>
+          <span className="whitespace-nowrap text-xs text-dark-500">price {formatRupiah(offer.listPrice)}</span>
         </div>
         <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-2 text-xs text-dark-500">
           {other && (
@@ -44,8 +46,8 @@ function OfferCard({ offer }) {
             </span>
           )}
           {turn && <span className={clsx('pill', turn.mine ? 'bg-brand-600 text-white' : 'bg-dark-100 text-dark-600')}>{turn.text}</span>}
-          {offer.expiresAt && ['PENDING_SELLER', 'PENDING_BUYER'].includes(offer.status) ? (
-            <span className="flex items-center gap-1"><Clock size={12} /><Countdown to={offer.expiresAt} suffix=" to reply" expired="Expiring" /></span>
+          {offer.expiresAt && ['PENDING_SELLER', 'PENDING_BUYER', 'ACCEPTED'].includes(offer.status) ? (
+            <span className="flex items-center gap-1"><Clock size={12} /><Countdown to={offer.expiresAt} suffix={offer.status === 'ACCEPTED' ? ' to pay' : ' to reply'} expired="Expiring" /></span>
           ) : (
             <span>{timeAgo(offer.updatedAt)}</span>
           )}
@@ -57,13 +59,15 @@ function OfferCard({ offer }) {
 
 export default function OffersPage() {
   const [params, setParams] = useSearchParams();
-  const role = params.get('role') === 'selling' ? 'selling' : 'buying';
+  // The Owner Signature shop only sells.
+  const owner = useOwnerScope();
+  const role = owner || params.get('role') === 'selling' ? 'selling' : 'buying';
   const status = params.get('status') === 'closed' ? 'closed' : 'active';
   const [page, setPage] = useState(1);
   const q = { role, status, page, limit: PER_PAGE };
   const { data, isLoading, error, refetch } = useQuery({ queryKey: ['offers', q], queryFn: () => offerApi.list(q), placeholderData: (prev) => prev });
   // Badge counts for both tabs.
-  const buying = useQuery({ queryKey: ['offers', { role: 'buying', status: 'active', page: 1, limit: 1 }], queryFn: () => offerApi.list({ role: 'buying', status: 'active', page: 1, limit: 1 }) });
+  const buying = useQuery({ queryKey: ['offers', { role: 'buying', status: 'active', page: 1, limit: 1 }], queryFn: () => offerApi.list({ role: 'buying', status: 'active', page: 1, limit: 1 }), enabled: !owner });
   const selling = useQuery({ queryKey: ['offers', { role: 'selling', status: 'active', page: 1, limit: 1 }], queryFn: () => offerApi.list({ role: 'selling', status: 'active', page: 1, limit: 1 }) });
   const ref = useReveal([data?.items?.length, role, status, page]);
 
@@ -78,8 +82,8 @@ export default function OffersPage() {
   return (
     <div className="page max-w-3xl">
       <Helmet><title>Negotiations · Spill the Bill</title></Helmet>
-      <PageHeader title="Negotiations" subtitle="Negotiate with amounts only — no chat. A deal does not reserve the item: the first person to pay gets it." />
-      <Tabs
+      <PageHeader title="Negotiations" subtitle="Negotiate with amounts only — no chat. An accepted offer does not reserve the item: the first person to pay gets it." />
+      {!owner && <Tabs
         className="mb-3"
         value={role}
         onChange={(v) => set('role', v)}
@@ -87,7 +91,7 @@ export default function OffersPage() {
           { value: 'buying', label: 'Buying', count: buying.data?.needsReply },
           { value: 'selling', label: 'Selling', count: selling.data?.needsReply },
         ]}
-      />
+      />}
       <div className="mb-6 flex gap-2">
         {['active', 'closed'].map((s) => (
           <button key={s} type="button" onClick={() => set('status', s)} className={clsx('rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wide', status === s ? 'bg-lime text-ink' : 'text-dark-500 hover:bg-dark-100')}>

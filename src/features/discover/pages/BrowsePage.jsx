@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Helmet } from 'react-helmet-async';
+import { Seo } from '../../../shared/components/SEO';
+import { browseSeo } from '../seo';
+import { browseKey, takeInitialData } from '../../../shared/lib/initialData';
 import clsx from 'clsx';
 import { ChevronRight, SearchX, SlidersHorizontal, X } from 'lucide-react';
 import { productApi } from '../../../shared/api';
@@ -14,7 +16,7 @@ import { BrowseFilters } from '../components/BrowseFilters';
 import { CONDITION_LABEL, SORTS } from '../constants';
 
 const LIMIT = 24;
-const FILTER_KEYS = ['q', 'condition', 'size', 'minPrice', 'maxPrice', 'freeShipping', 'negotiable', 'sort', 'page', 'category'];
+const FILTER_KEYS = ['q', 'condition', 'size', 'minPrice', 'maxPrice', 'official', 'freeShipping', 'negotiable', 'sort', 'page', 'category'];
 
 /** Find a category (top-level or child) by slug, with its parent. */
 const findCategory = (tree, slug) => {
@@ -47,7 +49,13 @@ export default function BrowsePage() {
   const sort = filters.sort || 'newest';
 
   const query = { ...filters, page, sort, limit: LIMIT };
-  const q = useQuery({ queryKey: ['products', query], queryFn: () => productApi.browse(query), placeholderData: keepPreviousData, staleTime: 20_000 });
+  const q = useQuery({
+    queryKey: ['products', query],
+    queryFn: () => productApi.browse(query),
+    initialData: () => takeInitialData('products', browseKey(query)),
+    placeholderData: keepPreviousData,
+    staleTime: 20_000,
+  });
 
   const { category, parent } = findCategory(categories, filters.category);
 
@@ -85,20 +93,19 @@ export default function BrowsePage() {
       label: filters.minPrice && filters.maxPrice ? `${formatRupiah(filters.minPrice)} – ${formatRupiah(filters.maxPrice)}` : filters.minPrice ? `From ${formatRupiah(filters.minPrice)}` : `Up to ${formatRupiah(filters.maxPrice)}`,
       clear: () => update({ minPrice: undefined, maxPrice: undefined }),
     },
+    filters.official && { key: 'official', label: '✦ Owner Signature', clear: () => update({ official: undefined }) },
     filters.freeShipping && { key: 'fs', label: 'Free shipping', clear: () => update({ freeShipping: undefined }) },
     filters.negotiable && { key: 'neg', label: 'Negotiable', clear: () => update({ negotiable: undefined }) },
   ].filter(Boolean);
 
-  const title = filters.q ? `“${filters.q}”` : category ? category.name : 'Shop everything';
+  const title = filters.q ? `“${filters.q}”` : category ? category.name : filters.official ? 'Owner Signature' : 'Shop everything';
   const siblings = category ? (parent ? parent.children : category.children) ?? [] : categories;
   const total = q.data?.total ?? 0;
   const filtersUi = <BrowseFilters filters={filters} categories={categories} onChange={update} onCategory={setCategory} />;
 
   return (
     <div className="page">
-      <Helmet>
-        <title>{`${filters.q ? `${filters.q} — search` : category?.name ?? 'Browse'} · Spill the Bill`}</title>
-      </Helmet>
+      <Seo {...browseSeo({ category, q: filters.q })} />
 
       {/* Breadcrumb */}
       <nav className="mb-3 flex flex-wrap items-center gap-1 text-xs font-semibold text-dark-500" aria-label="Breadcrumb">
@@ -128,7 +135,7 @@ export default function BrowsePage() {
           <Button variant="outline" size="sm" className="lg:hidden" onClick={() => setSheetOpen(true)}>
             <SlidersHorizontal size={15} /> Filters{chips.length ? ` · ${chips.length}` : ''}
           </Button>
-          <Select value={sort} onChange={(e) => update({ sort: e.target.value === 'newest' ? undefined : e.target.value })} className="w-auto py-2 text-sm" aria-label="Sort">
+          <Select name="sort" value={sort} onChange={(e) => update({ sort: e.target.value === 'newest' ? undefined : e.target.value })} className="w-auto py-2 text-sm" aria-label="Sort">
             {SORTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
           </Select>
         </div>

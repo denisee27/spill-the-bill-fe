@@ -7,10 +7,10 @@ import { AlertTriangle, Check, CheckCircle2, Video } from 'lucide-react';
 import { Modal } from '../../../shared/components/Modal';
 import { caseApi, errorMessage, orderApi } from '../../../shared/api';
 import { Button, Field, Notice, Spinner, Textarea } from '../../../shared/ui';
-import { AttachmentPicker, isVideoUrl } from './AttachmentPicker';
-
-// Every "doesn't match the listing" claim needs the unboxing video (mirrors the backend).
-const VIDEO_REQUIRED = ['WRONG_ITEM', 'EMPTY_PARCEL', 'NOT_AS_DESCRIBED', 'MISSING_PARTS', 'COUNTERFEIT'];
+import { AttachmentPicker } from './AttachmentPicker';
+import { TermsCheckbox } from '../../legal/TermsCheckbox';
+import { SUPPORT_EMAIL, TERMS_VERSION } from '../../legal/meta';
+import { DefectPhotos } from '../../discover/components/DefectPhotos';
 
 const COPY = {
   CANCEL: {
@@ -20,18 +20,18 @@ const COPY = {
     submit: 'Send cancellation request',
   },
   RETURN: {
-    title: 'Report a problem',
-    intro: 'Preloved items can’t be returned for change of mind, fit or taste. You can claim only when the item doesn’t match the listing: a different item, flaws the seller didn’t mention, missing parts or a fake.',
+    title: 'Request a refund',
+    intro: 'Tell us if your parcel is missing or the item differs from the listing. Examples include a wrong item, undisclosed damage, missing parts or a suspected fake.',
     steps: [
-      'The seller has 2 days to accept a return, refund you without a return, or reject with their own proof.',
-      'If they reject, it becomes an appeal: Spill the Bill compares your unboxing video, the seller’s proof and the listing at the time you bought it.',
-      'If the item doesn’t match the listing, you get a refund. If you have to send it back, the return postage is reimbursed.',
+      'The seller has 2 days to refund you or reply with their side.',
+      'If the seller disagrees or doesn’t reply, Spill the Bill reviews the listing and evidence from both sides.',
+      'Approved claims may receive a full or partial refund to your refund balance.',
     ],
     submit: 'Send claim',
   },
 };
 
-/** Opens a cancellation (after acceptance) or return request, then goes to the case page. */
+/** Opens a cancellation (after acceptance) or refund claim, then goes to the case page. */
 export function OpenCaseModal({ isOpen, onClose, order, type }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -41,17 +41,18 @@ export function OpenCaseModal({ isOpen, onClose, order, type }) {
   const [description, setDescription] = useState('');
   const [evidence, setEvidence] = useState([]);
   const [errors, setErrors] = useState({});
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   useEffect(() => {
-    if (isOpen) { setReason(''); setDescription(''); setEvidence([]); setErrors({}); }
+    if (isOpen) { setReason(''); setDescription(''); setEvidence([]); setErrors({}); setAcceptedTerms(false); }
   }, [isOpen, type]);
 
   const list = Object.entries((type === 'CANCEL' ? reasons?.cancel : reasons?.return) ?? {});
-  const needsVideo = VIDEO_REQUIRED.includes(reason);
+  const needsEvidence = type === 'RETURN' && !!reason && reason !== 'NOT_RECEIVED';
   const promised = type === 'RETURN' ? (order?.items ?? []) : [];
 
   const open = useMutation({
-    mutationFn: () => orderApi.openCase(order.id, { type, reason, description: description.trim(), evidence: evidence.map((e) => e.url) }),
+    mutationFn: () => orderApi.openCase(order.id, { type, reason, description: description.trim(), evidence: evidence.map((e) => e.url), termsVersion: TERMS_VERSION }),
     onSuccess: (c) => {
       qc.invalidateQueries({ queryKey: ['order', order.id] });
       qc.invalidateQueries({ queryKey: ['orders'] });
@@ -65,10 +66,11 @@ export function OpenCaseModal({ isOpen, onClose, order, type }) {
 
   const submit = (e) => {
     e.preventDefault();
+    if (!acceptedTerms || open.isPending) return;
     const next = {};
     if (!reason) next.reason = 'Choose a reason.';
     if (description.trim().length < 10) next.description = 'Describe what happened in at least 10 characters.';
-    if (needsVideo && !evidence.some((a) => a.type === 'VIDEO' || isVideoUrl(a.url))) next.evidence = 'Add your unboxing video. Claims without one can’t be accepted.';
+    if (needsEvidence && !evidence.length) next.evidence = 'Add an unboxing video or photos of the issue.';
     setErrors(next);
     if (!Object.keys(next).length) open.mutate();
   };
@@ -80,22 +82,25 @@ export function OpenCaseModal({ isOpen, onClose, order, type }) {
 
         {promised.length > 0 && (
           <div className="rounded-2xl border-2 border-dark-100 p-4">
-            <p className="label">What the seller disclosed when you bought it</p>
+            <p className="label">What the seller listed when you bought it</p>
             <ul className="space-y-2 text-sm">
               {promised.map((i) => (
                 <li key={i.id}>
                   <p className="font-semibold">{i.name}</p>
                   {i.hasFlaws ? (
                     <p className="mt-0.5 flex gap-1.5 whitespace-pre-line text-amber-800"><AlertTriangle size={14} className="mt-0.5 flex-shrink-0" />{i.flawNotes}</p>
+                  ) : null}
+                  {i.hasFlaws ? (
+                    <DefectPhotos photos={i.defectPhotos} name={i.name} size={64} className="mt-1.5" />
                   ) : i.hasFlaws === false ? (
-                    <p className="mt-0.5 flex items-center gap-1.5 text-dark-600"><CheckCircle2 size={14} className="text-emerald-600" />No flaws listed</p>
+                    <p className="mt-0.5 flex items-center gap-1.5 text-dark-600"><CheckCircle2 size={14} className="text-emerald-600" />No defects listed</p>
                   ) : (
-                    <p className="mt-0.5 text-dark-500">No flaw notes on this listing. The photos and description count.</p>
+                    <p className="mt-0.5 text-dark-500">The seller didn’t add defect notes. The photos and description count.</p>
                   )}
                 </li>
               ))}
             </ul>
-            <p className="mt-2 text-xs text-dark-500">Flaws listed here can’t be claimed.</p>
+            <p className="mt-2 text-xs text-dark-500">Defects listed here can’t be claimed.</p>
           </div>
         )}
 
@@ -130,12 +135,12 @@ export function OpenCaseModal({ isOpen, onClose, order, type }) {
         {type === 'RETURN' && (
           <Field
             label="Evidence"
-            optional={!needsVideo}
+            optional={!needsEvidence}
             error={errors.evidence}
           >
-            {needsVideo && (
+            {needsEvidence && (
               <Notice tone="amber" icon={Video} className="mb-3">
-                Your <strong>unboxing video</strong> is required: it should show the sealed parcel and the label, then you opening it in one take. Add photos of the problem too.
+                Add an unboxing video showing the sealed parcel and label, or photos of the issue. If you cannot upload evidence here, <a className="font-bold underline" href={`mailto:${SUPPORT_EMAIL}`}>email support</a> with your order code.
               </Notice>
             )}
             <AttachmentPicker purpose="case" value={evidence} onChange={(v) => { setEvidence(v); setErrors((x) => ({ ...x, evidence: undefined })); }} max={6} label="Add file" />
@@ -149,9 +154,12 @@ export function OpenCaseModal({ isOpen, onClose, order, type }) {
           </ol>
         </div>
 
+        <TermsCheckbox checked={acceptedTerms} onChange={setAcceptedTerms} disabled={open.isPending}>
+          I confirm that the information I’m providing is accurate and have read the claims rules in the
+        </TermsCheckbox>
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose} disabled={open.isPending}>Not now</Button>
-          <Button type="submit" loading={open.isPending}>{copy.submit}</Button>
+          <Button type="submit" loading={open.isPending} disabled={!acceptedTerms}>{copy.submit}</Button>
         </div>
       </form>
     </Modal>

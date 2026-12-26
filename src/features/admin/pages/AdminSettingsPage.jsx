@@ -99,13 +99,13 @@ export default function AdminSettingsPage() {
       <div className="grid gap-6 lg:grid-cols-2">
         <Section title="Fees">
           <div className="space-y-4">
-            <Field label="Platform fee (% of item price)" error={errors.commissionPercent} hint="Charged on items only, never on shipping. Applies to new checkouts.">
+            <Field label="Platform fee (% of item price)" error={errors.commissionPercent} hint="Charged on items only, never on shipping. Applies to new checkouts. Sellers see it as Payment processing (QRIS) 0.7% + Buyer protection & service (the rest).">
               <div className="relative">
                 <Input type="number" min={0} max={50} step={0.5} value={form.commissionPercent} onChange={(e) => set('commissionPercent', e.target.value)} className="pr-10" />
                 <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm font-bold text-dark-500">%</span>
               </div>
             </Field>
-            <Field label="Seller withdrawal fee" error={errors.withdrawalFee} hint="Taken from each seller earnings withdrawal. Buyer refund withdrawals are always free.">
+            <Field label="Seller withdrawal fee (BI-FAST)" error={errors.withdrawalFee} hint="Shown as “Bank transfer (BI-FAST)”, taken from each earnings withdrawal. BI-FAST costs Rp2.500. Buyer refund withdrawals are always free.">
               <MoneyInput value={form.withdrawalFee} onChange={(v) => set('withdrawalFee', v)} />
             </Field>
             <Field label="Minimum seller withdrawal" error={errors.minWithdrawal} hint="Buyer refund balances have no minimum.">
@@ -131,7 +131,7 @@ export default function AdminSettingsPage() {
         </Section>
 
         <Section title="Public holidays" className="lg:col-span-2">
-          <p className="mb-3 text-sm text-dark-600">Shipping deadlines count business days in WIB. Weekends are skipped automatically; add national holidays and collective leave days here.</p>
+          <p className="mb-3 text-sm text-dark-600">Auto-completing delivered orders counts business days in WIB. Weekends are skipped automatically; add national holidays and collective leave days here. Ship deadlines are always 3 calendar days.</p>
           <div className="mb-4 flex flex-wrap items-end gap-2">
             <label>
               <span className="label">Add a date</span>

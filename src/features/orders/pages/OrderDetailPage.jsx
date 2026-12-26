@@ -13,14 +13,20 @@ import { ConfirmModal } from '../../../shared/components/ConfirmModal';
 import { ImageLightbox } from '../../../shared/components/ImageLightbox';
 import { CASE_STATUS, ORDER_STATUS } from '../../../shared/lib/status';
 import { formatRupiah, formatWIB, formatWeight, mediaUrl, timeAgo } from '../../../shared/lib/format';
+import { salesFeeLabel } from '../../../shared/lib/fees';
 import { OrderStepper } from '../components/OrderStepper';
 import { TrackingTimeline } from '../components/TrackingTimeline';
 import { ShipModal } from '../components/ShipModal';
 import { CancelOrderModal } from '../components/CancelOrderModal';
+import { MediaThumbs } from '../../cases/components/MediaThumbs';
 import { OpenCaseModal } from '../components/OpenCaseModal';
 import { ReviewModal } from '../components/ReviewModal';
-import { CASE_TYPE_LABEL, NEXT_TONE, copyText, nextStep } from '../lib';
+import { CASE_TYPE_LABEL, NEXT_TONE, copyText, nextStep, orderHelp } from '../lib';
 import { etdLabel } from '../../checkout/lib';
+import { TermsCheckbox } from '../../legal/TermsCheckbox';
+import { SUPPORT_EMAIL, TERMS_VERSION } from '../../legal/meta';
+import { OfficialName, OwnerBadge } from '../../owner/OwnerSignature';
+import { useSellerIdentity } from '../../owner/useSellerIdentity';
 
 const ACTOR = { BUYER: 'Buyer', SELLER: 'Seller', SYSTEM: 'Spill the Bill', ADMIN: 'Spill the Bill' };
 
@@ -49,13 +55,17 @@ function AddressBlock({ label, a, full }) {
   );
 }
 
+const PAID_WITH = { QRIS: 'QRIS', BALANCE: 'your balance', BALANCE_QRIS: 'your balance and QRIS' };
+
 export default function OrderDetailPage({ role: routeRole = 'buying' }) {
   const { id } = useParams();
   const qc = useQueryClient();
   const [modal, setModal] = useState(null); // 'ship' | 'cancel' | 'case-cancel' | 'case-return' | 'review'
   const [confirm, setConfirm] = useState(null); // { title, message, confirmLabel, variant, run }
+  const [acceptedReceipt, setAcceptedReceipt] = useState(false);
   const [lightbox, setLightbox] = useState(null);
 
+  const { path } = useSellerIdentity();
   const { data: order, isLoading, error, refetch } = useQuery({ queryKey: ['order', id], queryFn: () => orderApi.get(id) });
 
   const action = useMutation({
@@ -86,6 +96,7 @@ export default function OrderDetailPage({ role: routeRole = 'buying' }) {
 
   const step = nextStep(order, order.role);
   const has = (a) => order.actions.includes(a);
+  const help = orderHelp(order, order.role);
   const other = isSeller ? order.buyer : order.seller;
   const images = order.items.map((i) => mediaUrl(i.image)).filter(Boolean);
 
@@ -108,21 +119,23 @@ export default function OrderDetailPage({ role: routeRole = 'buying' }) {
     );
   }
   if (has('SHIP')) buttons.push(<Button key="ship" pop onClick={() => setModal('ship')}><Truck size={16} /> Enter tracking number</Button>);
-  if (has('PRINT_LABEL')) buttons.push(<Button key="label" variant="outline" onClick={() => window.open(`/sales/${id}/label`, '_blank', 'noopener')}><Printer size={16} /> Print label</Button>);
+  if (has('PRINT_LABEL')) buttons.push(<Button key="label" variant="outline" onClick={() => window.open(path(`/sales/${id}/label`), '_blank', 'noopener')}><Printer size={16} /> Print label</Button>);
   if (has('CONFIRM_RECEIVED')) {
     buttons.push(
-      <Button key="confirm" pop onClick={() => setConfirm({
+      <Button key="confirm" pop onClick={() => { setAcceptedReceipt(false); setConfirm({
         title: 'Got everything in good condition?',
-        message: `This completes the order and releases the payment to @${order.seller.username}. After this you can’t report a problem.`,
+        message: `This completes the order and pays @${order.seller.username}. If there’s a problem, report it before confirming.`,
         confirmLabel: 'Yes, order received',
         variant: 'success',
-        run: () => run(() => orderApi.confirm(id), 'Order completed. Thanks for shopping preloved!'),
-      })}><PackageCheck size={16} /> Order received</Button>
+        receipt: true,
+        run: () => run(() => orderApi.confirm(id, TERMS_VERSION), 'Order completed. Thanks for shopping preloved!'),
+      }); }}><PackageCheck size={16} /> Order received</Button>
     );
   }
   if (has('REVIEW')) buttons.push(<Button key="review" pop onClick={() => setModal('review')}><Star size={16} /> Leave a review</Button>);
-  if (has('VIEW_CASE') && order.openCase) buttons.push(<Button key="case" to={`/cases/${order.openCase.id}`} pop={isSeller}><LifeBuoy size={16} /> Open request</Button>);
-  if (has('OPEN_RETURN')) buttons.push(<Button key="return" variant="outline" onClick={() => setModal('case-return')}><RotateCcw size={16} /> Doesn’t match the listing?</Button>);
+  if (has('VIEW_CASE') && order.openCase) buttons.push(<Button key="case" to={`/cases/${order.openCase.id}`} pop={isSeller}><LifeBuoy size={16} /> {order.openCase.type === 'CANCEL' ? 'View cancellation request' : 'View problem report'}</Button>);
+  if (has('OPEN_RETURN')) buttons.push(<Button key="return" variant="outline" onClick={() => setModal('case-return')}><RotateCcw size={16} /> Report a problem</Button>);
+  if (order.status === 'COMPLETED' && !isSeller) buttons.push(<a key="support" className="btn btn-md btn-outline" href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`Help with order ${order.code}`)}`}><LifeBuoy size={16} /> Email support</a>);
   if (has('EXTEND')) {
     buttons.push(
       <Button key="extend" variant="ghost" onClick={() => setConfirm({
@@ -153,7 +166,7 @@ export default function OrderDetailPage({ role: routeRole = 'buying' }) {
       <Helmet><title>Order {order.code} · Spill the Bill</title></Helmet>
       <PageHeader
         back={isSeller ? '/sales' : '/orders'}
-        title={`Order ${order.code}`}
+        title={<>Order <span className="whitespace-nowrap">{order.code}</span></>}
         subtitle={`${isSeller ? 'Sold to' : 'Bought from'} @${other?.username} · placed ${formatWIB(order.createdAt)}`}
         actions={<StatusPill map={ORDER_STATUS} status={order.status} />}
       />
@@ -165,8 +178,9 @@ export default function OrderDetailPage({ role: routeRole = 'buying' }) {
             <p className="font-display text-xl font-extrabold">{step.title}</p>
             {step.text && <p className="mt-1 text-sm text-dark-700">{step.text}</p>}
             {step.deadline && (
-              <p className="mt-3 inline-flex flex-wrap items-center gap-1.5 rounded-full bg-white/80 px-3 py-1.5 text-xs font-semibold">
-                <Clock size={14} /> {step.deadlineLabel}: {formatWIB(step.deadline)} · <Countdown to={step.deadline} className="font-bold" />
+              <p className="mt-3 inline-flex items-start gap-1.5 rounded-2xl bg-white/80 px-3 py-1.5 text-xs font-semibold">
+                <Clock size={14} className="mt-px flex-shrink-0" />
+                <span>{step.deadlineLabel}: <span className="whitespace-nowrap">{formatWIB(step.deadline)}</span> · <Countdown to={step.deadline} className="whitespace-nowrap font-bold" /></span>
               </p>
             )}
             {buttons.length > 0 && <div className="mt-4 flex flex-wrap gap-2">{buttons}</div>}
@@ -226,10 +240,22 @@ export default function OrderDetailPage({ role: routeRole = 'buying' }) {
               <Avatar user={other} size={44} />
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-semibold uppercase tracking-wide text-dark-500">{isSeller ? 'Buyer' : 'Seller'}</p>
-                <Link to={`/u/${other?.username}`} className="font-bold hover:underline">@{other?.username}</Link>
+                {!isSeller && order.isOfficial ? (
+                  <Link to={`/u/${other?.username}`} className="hover:underline"><OfficialName seller={other} /></Link>
+                ) : (
+                  <Link to={`/u/${other?.username}`} className="font-bold hover:underline">@{other?.username}</Link>
+                )}
               </div>
             </div>
-            <p className="mt-3 text-xs text-dark-500">Buyers and sellers don’t chat directly. Need help with this order? {has('VIEW_CASE') ? 'Use the open request.' : 'Open a request from the buttons above.'}</p>
+            {order.isOfficial && (
+              <p className="mt-3 flex flex-wrap items-center gap-2 text-xs text-dark-600">
+                <OwnerBadge /> {isSeller ? 'Owner Signature order: no fee, no penalty points.' : 'Sold and shipped by Spill the Bill.'}
+              </p>
+            )}
+            {help && <p className="mt-3 text-xs leading-relaxed text-dark-600">{help}</p>}
+            <p className="mt-2 text-xs text-dark-500">
+              Questions about this order? Email <a href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`Order ${order.code}`)}`} className="font-semibold underline">{SUPPORT_EMAIL}</a>
+            </p>
           </Section>
 
           <Section title="Shipping" icon={MapPin}>
@@ -244,25 +270,47 @@ export default function OrderDetailPage({ role: routeRole = 'buying' }) {
                   </button>
                 )}
               </div>
+              {order.shipProof?.length > 0 && (
+                <div>
+                  <p className="label">{isSeller ? 'Your shipping photos' : 'Packed by the seller'}</p>
+                  <p className="mb-2 text-xs text-dark-500">{isSeller ? 'Your proof of what you sent.' : 'Photos the seller took of your item before shipping. Compare them with what you receive.'}</p>
+                  <MediaThumbs urls={order.shipProof} size={64} />
+                </div>
+              )}
               <AddressBlock label="Ship to" a={order.shipTo} full />
               <AddressBlock label="Ships from" a={order.shipFrom} full={isSeller} />
             </div>
           </Section>
 
-          <Section title={isSeller ? 'Your earnings' : 'Payment'}>
-            {isSeller ? (
+          <Section title={isSeller ? (order.isOfficial ? 'Sale amount' : 'Your earnings') : 'Payment'}>
+            {isSeller && order.isOfficial ? (
               <>
                 <KeyValue
                   rows={[
                     ['Items', formatRupiah(order.itemsSubtotal)],
                     ['Shipping paid by buyer', order.freeShipping ? 'Rp0 (free shipping)' : formatRupiah(order.shippingFee)],
-                    [`Spill the Bill fee (${order.commissionRate}% of items)`, `−${formatRupiah(order.commissionAmount)}`],
+                    ['Fees', 'Rp0 (Owner Signature)'],
+                    ['Spill the Bill receives', formatRupiah(order.total), true],
+                    order.refundedAmount ? ['Refunded to the buyer', formatRupiah(order.refundedAmount)] : null,
+                  ]}
+                />
+                <p className="mt-3 text-xs text-dark-500">
+                  Pay the courier{order.shippingCost ? ` about ${formatRupiah(order.shippingCost)}` : ''} at drop-off. The payment stays in the Midtrans balance; nothing is added to a wallet.
+                </p>
+              </>
+            ) : isSeller ? (
+              <>
+                <KeyValue
+                  rows={[
+                    ['Items', formatRupiah(order.itemsSubtotal)],
+                    ['Shipping paid by buyer', order.freeShipping ? 'Rp0 (free shipping)' : formatRupiah(order.shippingFee)],
+                    [salesFeeLabel(order.commissionRate), `−${formatRupiah(order.commissionAmount)}`],
                     ['You earn', formatRupiah(order.sellerEarnings), true],
                   ]}
                 />
                 <p className="mt-3 text-xs text-dark-500">
                   You pay the courier{order.shippingCost ? ` about ${formatRupiah(order.shippingCost)}` : ''} when you drop off the parcel.{' '}
-                  {order.releasedAt ? `Added to your earnings on ${formatWIB(order.releasedAt)}.` : ['CANCELLED', 'REFUNDED'].includes(order.status) ? 'No payout for this order.' : 'Released to your wallet when the order completes.'}
+                  {order.releasedAt ? `Added to your earnings on ${formatWIB(order.releasedAt)}.` : ['CANCELLED', 'REFUNDED'].includes(order.status) ? 'No earnings from this order.' : 'Added to your earnings when the order completes.'}
                 </p>
               </>
             ) : (
@@ -276,7 +324,7 @@ export default function OrderDetailPage({ role: routeRole = 'buying' }) {
                   ]}
                 />
                 <p className="mt-3 text-xs text-dark-500">
-                  {order.paidAt ? `Paid with QRIS on ${formatWIB(order.paidAt)}. ` : ''}
+                  {order.paidAt ? `Paid with ${PAID_WITH[order.paidWith] ?? 'QRIS'} on ${formatWIB(order.paidAt)}. ` : ''}
                   {order.refundedAmount ? 'Refunds go to your refund balance in the wallet — withdraw any time, free.' : 'Held safely until the order completes.'}
                 </p>
                 {order.refundedAmount > 0 && <Button to="/wallet" variant="outline" size="sm" className="mt-3">Open wallet</Button>}
@@ -304,7 +352,7 @@ export default function OrderDetailPage({ role: routeRole = 'buying' }) {
         </aside>
       </div>
 
-      <ShipModal isOpen={modal === 'ship'} onClose={() => setModal(null)} order={order} loading={action.isPending} onSubmit={(resi) => run(() => orderApi.ship(id, resi), 'Marked as shipped. The buyer has been told.')} />
+      <ShipModal isOpen={modal === 'ship'} onClose={() => setModal(null)} order={order} loading={action.isPending} onSubmit={(resi, proof) => run(() => orderApi.ship(id, resi, proof), 'Marked as shipped. The buyer has been told.')} />
       <CancelOrderModal
         isOpen={modal === 'cancel'}
         onClose={() => setModal(null)}
@@ -321,9 +369,13 @@ export default function OrderDetailPage({ role: routeRole = 'buying' }) {
         variant={confirm?.variant}
         title={confirm?.title}
         message={confirm?.message}
+        confirmation={confirm?.receipt && <TermsCheckbox checked={acceptedReceipt} onChange={setAcceptedReceipt} disabled={action.isPending}>
+          I received and checked my items and understand how the seller gets paid under the
+        </TermsCheckbox>}
+        confirmDisabled={action.isPending || (confirm?.receipt && !acceptedReceipt)}
         confirmLabel={action.isPending ? 'Working…' : confirm?.confirmLabel}
         onCancel={() => !action.isPending && setConfirm(null)}
-        onConfirm={() => !action.isPending && confirm?.run()}
+        onConfirm={() => !action.isPending && (!confirm?.receipt || acceptedReceipt) && confirm?.run()}
       />
       {lightbox !== null && <ImageLightbox images={images} initialIndex={lightbox} onClose={() => setLightbox(null)} />}
     </div>

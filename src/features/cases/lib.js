@@ -12,7 +12,7 @@ export const RETURN_REASONS = {
   NOT_RECEIVED: 'I did not receive the parcel',
   WRONG_ITEM: 'I received a different item',
   EMPTY_PARCEL: 'The parcel was empty',
-  NOT_AS_DESCRIBED: 'It has flaws or damage the seller did not mention',
+  NOT_AS_DESCRIBED: 'It has defects or damage the seller didn’t mention',
   MISSING_PARTS: 'Items or parts shown in the listing are missing',
   COUNTERFEIT: 'The item is not authentic',
   // Legacy (no longer selectable)
@@ -49,23 +49,23 @@ export const nextSteps = (c) => {
       if (role === 'SELLER') {
         return isCancel
           ? `The buyer wants to cancel. Please don’t ship while this is open. Approve to refund them, or decline with a reason before ${by(c.respondBy)} — if you decline or don’t answer, Spill the Bill reviews it.`
-          : `The buyer says the item doesn’t match your listing. Watch their unboxing video, then before ${by(c.respondBy)}: accept a return, refund without asking for the item back, or reject it with your own proof (packing video or photos). If you reject, Spill the Bill compares both sides. If you don’t answer, Spill the Bill decides.`;
+          : `Review the claim and the buyer’s evidence. Before ${by(c.respondBy)}, refund the buyer or reply with your side and evidence. If you reply or don’t answer, Spill the Bill reviews the case.`;
       }
       return isCancel
         ? `The seller has until ${by(c.respondBy)} to approve or decline. If they approve, you get a full refund to your refund balance. If they decline or don’t answer, Spill the Bill reviews it.`
-        : `The seller has until ${by(c.respondBy)} to accept a return, refund you, or reject with their own proof. If they reject or don’t answer, Spill the Bill compares your unboxing video with the seller’s proof and the listing, then decides. The order won’t auto-complete while this is open.`;
+        : `The seller has until ${by(c.respondBy)} to refund you or reply with their side. If they reply or don’t answer, Spill the Bill reviews the listing and evidence. The order won’t complete automatically while the claim is open.`;
     case 'ESCALATED':
       return role === 'ADMIN'
         ? 'Review the evidence, ask either side for details, then decide.'
         : 'Appeal in review. Spill the Bill is comparing both sides’ proof with the listing at the time of purchase and usually decides within 2 business days. We may ask you for more details here, so reply when it’s your turn.';
     case 'AWAITING_RETURN':
       return role === 'BUYER'
-        ? `Pack the item and ship it to the return address before ${by(c.returnShipBy)}, then enter the tracking number. Keep the receipt — postage is reimbursed when the return completes. If it isn’t shipped in time, the return closes and the order continues.`
+        ? `Pack the item and ship it to the return address before ${by(c.returnShipBy)}, then enter the tracking number. Keep the receipt — your return shipping cost is paid back when the return completes. If it isn’t shipped in time, the return closes and the order continues.`
         : `The buyer has until ${by(c.returnShipBy)} to ship the item back. You’ll be notified when they enter the tracking number.`;
     case 'RETURN_SHIPPED':
       return role === 'SELLER'
         ? 'The item is on its way back to you. Confirm when it arrives to refund the buyer, or report a problem with the returned item. If you don’t respond within 10 days of it being shipped, the buyer is refunded automatically.'
-        : 'Your return is on its way. You’ll be refunded (plus postage) when the seller confirms they received it — automatically after 10 days if they don’t respond.';
+        : 'Your return is on its way. You’ll be refunded (plus your return shipping cost) when the seller confirms they received it — automatically after 10 days if they don’t respond.';
     case 'RESOLVED':
     case 'CLOSED':
       return resolutionText(c);
@@ -77,7 +77,7 @@ export const nextSteps = (c) => {
 export const resolutionText = (c) => {
   switch (c.resolution) {
     case 'FULL_REFUND':
-      return `The buyer was refunded ${formatRupiah(c.refundAmount ?? c.order?.total)} to their refund balance${c.returnPostage && c.returnReceivedAt ? `, plus ${formatRupiah(c.returnPostage)} return postage` : ''}.`;
+      return `The buyer was refunded ${formatRupiah(c.refundAmount ?? c.order?.total)} to their refund balance${c.returnPostage && c.returnReceivedAt ? `, plus ${formatRupiah(c.returnPostage)} return shipping cost` : ''}.`;
     case 'PARTIAL_REFUND':
       return `The buyer was refunded ${formatRupiah(c.refundAmount)} and the order was completed.`;
     case 'REJECTED':

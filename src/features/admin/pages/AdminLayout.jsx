@@ -2,19 +2,25 @@ import { Suspense, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import clsx from 'clsx';
 import {
-  LayoutDashboard, LifeBuoy, Banknote, Tags, Users, Package, Receipt, Settings, FolderTree, LogOut, Menu, X,
+  LayoutDashboard, LifeBuoy, Banknote, Tags, Users, UserCheck, Package, Receipt, Settings, FolderTree, LogOut, Menu, X, Sparkles, Bell,
 } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { Avatar, AdminPageSkeleton } from '../../../shared/ui';
 import { ConfirmModal } from '../../../shared/components/ConfirmModal';
 import { useAdminQueues } from '../components/AdminKit';
+import { notificationApi, ownerApi } from '../../../shared/api';
+import { OwnerNav } from '../../owner/OwnerNav';
 
 const NAV = [
   { to: '/admin', end: true, icon: LayoutDashboard, label: 'Dashboard' },
+  { to: '/admin/owner', icon: Sparkles, label: 'Owner Signature', badge: 'owner' },
+  { to: '/admin/notifications', icon: Bell, label: 'Notifications', badge: 'unread' },
   { to: '/admin/cases', icon: LifeBuoy, label: 'Cases', badge: 'escalatedCases' },
   { to: '/admin/withdrawals', icon: Banknote, label: 'Withdrawals', badge: 'pendingWithdrawals' },
   { to: '/admin/listings', icon: Tags, label: 'Listings', badge: 'openReports' },
   { to: '/admin/users', icon: Users, label: 'Users' },
+  { to: '/admin/reactivations', icon: UserCheck, label: 'Reactivations', badge: 'pendingReactivations' },
   { to: '/admin/orders', icon: Package, label: 'Orders' },
   { to: '/admin/transactions', icon: Receipt, label: 'Transactions' },
   { to: '/admin/settings', icon: Settings, label: 'Settings' },
@@ -54,6 +60,7 @@ const ADMIN_PAGES = [
   () => import('./AdminListingsPage'),
   () => import('./AdminUsersPage'),
   () => import('./AdminUserPage'),
+  () => import('./AdminReactivationsPage'),
   () => import('./AdminOrdersPage'),
   () => import('./AdminOrderPage'),
   () => import('./AdminTransactionsPage'),
@@ -64,7 +71,7 @@ let prefetched = false;
 const prefetchAdminPages = () => {
   if (prefetched) return;
   prefetched = true;
-  const run = () => ADMIN_PAGES.forEach((load) => load().catch(() => {}));
+  const run = () => ADMIN_PAGES.forEach((load) => load().catch(() => { }));
   if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 3000 });
   else setTimeout(run, 1200);
 };
@@ -73,7 +80,11 @@ export default function AdminLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const queues = useAdminQueues();
+  const adminQueues = useAdminQueues();
+  // Owner Signature work waiting: orders to ship + offers to answer.
+  const owner = useQuery({ queryKey: ['owner', 'summary'], queryFn: ownerApi.summary, staleTime: 60_000, refetchInterval: 120_000 });
+  const unread = useQuery({ queryKey: ['unread-count'], queryFn: notificationApi.unreadCount, staleTime: 15_000, refetchInterval: 60_000 });
+  const queues = { ...adminQueues, owner: (owner.data?.toShipCount ?? 0) + (owner.data?.offersWaiting ?? 0), unread: unread.data ?? 0 };
   useEffect(prefetchAdminPages, []);
   const [drawer, setDrawer] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
@@ -82,7 +93,7 @@ export default function AdminLayout() {
 
   const brand = (
     <Link to="/admin" className="flex items-center gap-2">
-      <img src="/logo.png" alt="" className="h-8 w-8 object-contain" />
+      <img src="/logo-192.png" alt="" className="h-8 w-8 object-contain" />
       <span className="font-display text-lg font-extrabold tracking-tight">
         spill<span className="text-brand-600">the</span>bill <span className="sticker ml-1 bg-lime">admin</span>
       </span>
@@ -140,6 +151,7 @@ export default function AdminLayout() {
       <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         <div className="mx-auto max-w-7xl">
           {/* Local boundary: only the content area waits, the sidebar never disappears. */}
+          {pathname.startsWith('/admin/owner') && <OwnerNav summary={owner.data} />}
           <Suspense fallback={<AdminPageSkeleton />}>
             <Outlet />
           </Suspense>

@@ -29,8 +29,13 @@ export const accountApi = {
   },
   sellerStatus: () => d(api.get('/me/seller')),
   activateSeller: (body) => d(api.post('/me/seller/activate', body)),
+  /** body includes `password`: bank details need the account password. */
   savePayoutAccount: (body) => d(api.put('/me/payout-account', body)),
+  changePassword: (password, newPassword) => d(api.post('/me/password', { password, newPassword })),
   setCouriers: (couriers) => d(api.put('/me/couriers', { couriers })),
+  standing: () => d(api.get('/me/standing')),
+  acceptTerms: (termsVersion) => d(api.post('/me/terms', { termsVersion })),
+  requestReactivation: (message) => d(api.post('/me/reactivation', { message })),
 };
 
 export const profileApi = {
@@ -130,8 +135,8 @@ export const orderApi = {
   tracking: (id) => d(api.get(`/orders/${id}/tracking`)),
   label: (id) => d(api.get(`/orders/${id}/label`)),
   accept: (id) => d(api.post(`/orders/${id}/accept`)),
-  ship: (id, trackingNumber) => d(api.post(`/orders/${id}/ship`, { trackingNumber })),
-  confirm: (id) => d(api.post(`/orders/${id}/confirm`)),
+  ship: (id, trackingNumber, proof) => d(api.post(`/orders/${id}/ship`, { trackingNumber, proof })),
+  confirm: (id, termsVersion) => d(api.post(`/orders/${id}/confirm`, { termsVersion })),
   extend: (id) => d(api.post(`/orders/${id}/extend`)),
   cancel: (id, reason) => d(api.post(`/orders/${id}/cancel`, { reason })),
   /** body: { type: 'CANCEL'|'RETURN', reason, description, evidence: [url] } */
@@ -154,7 +159,7 @@ export const caseApi = {
   reasons: () => d(api.get('/cases/reasons')),
   get: (id) => d(api.get(`/cases/${id}`)),
   message: (id, body) => d(api.post(`/cases/${id}/messages`, body)),
-  /** body: { decision: APPROVE|DECLINE|ACCEPT_RETURN|REFUND_NO_RETURN|REJECT, message } */
+  /** body: { decision: APPROVE|DECLINE|REFUND_NO_RETURN|REJECT, message } */
   decide: (id, body) => d(api.post(`/cases/${id}/decision`, body)),
   withdraw: (id) => d(api.post(`/cases/${id}/withdraw`)),
   /** body: { courier, trackingNumber, postage, receiptUrl } */
@@ -167,8 +172,14 @@ export const walletApi = {
   summary: () => d(api.get('/wallet')),
   ledger: (params) => d(api.get('/wallet/ledger', { params })),
   withdrawals: () => d(api.get('/wallet/withdrawals')),
-  /** body: { bucket: 'EARNINGS'|'REFUND', amount } */
+  /** body: { bucket: 'EARNINGS'|'REFUND', amount, password, termsVersion } */
   withdraw: (body) => d(api.post('/wallet/withdrawals', body)),
+};
+
+/** "Still available?" e-mail answers. The token is the only credential, sent in the body. */
+export const listingCheckApi = {
+  view: (token) => d(api.post('/listing-checks/view', { token })),
+  answer: (token, decisions) => d(api.post('/listing-checks/answer', { token, decisions })),
 };
 
 export const notificationApi = {
@@ -176,6 +187,12 @@ export const notificationApi = {
   unreadCount: () => d(api.get('/notifications/unread-count')).then((r) => r?.count ?? 0),
   /** ids omitted → mark all read */
   markRead: (ids) => d(api.post('/notifications/read', ids ? { ids } : {})),
+};
+
+export const ownerApi = {
+  account: () => d(api.get('/admin/owner/account')),
+  updateAccount: (body) => d(api.put('/admin/owner/account', body)),
+  summary: () => d(api.get('/admin/owner/summary')),
 };
 
 export const adminApi = {
@@ -186,6 +203,8 @@ export const adminApi = {
   user: (id) => d(api.get(`/admin/users/${id}`)),
   suspend: (id, reason) => d(api.post(`/admin/users/${id}/suspend`, { reason })),
   unsuspend: (id) => d(api.post(`/admin/users/${id}/unsuspend`)),
+  reactivations: (params) => d(api.get('/admin/reactivations', { params })),
+  decideReactivation: (id, body) => d(api.post(`/admin/reactivations/${id}/decide`, body)),
   listings: (params) => d(api.get('/admin/listings', { params })),
   removeListing: (id, reason) => d(api.post(`/admin/listings/${id}/remove`, { reason })),
   restoreListing: (id) => d(api.post(`/admin/listings/${id}/restore`)),

@@ -4,9 +4,9 @@ import { Helmet } from 'react-helmet-async';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import clsx from 'clsx';
-import { AlertTriangle, Check, MapPin, Plus, QrCode, ShieldCheck, Truck } from 'lucide-react';
+import { AlertTriangle, Check, MapPin, Plus, QrCode, ShieldCheck, Truck, Wallet } from 'lucide-react';
 import { addressApi, checkoutApi, errorMessage } from '../../../shared/api';
-import { Avatar, Button, EmptyState, ErrorState, Notice, PageHeader, Price, Skeleton, FormPageSkeleton } from '../../../shared/ui';
+import { Avatar, Button, Checkbox, EmptyState, ErrorState, Notice, PageHeader, Price, Skeleton, FormPageSkeleton } from '../../../shared/ui';
 import { Modal } from '../../../shared/components/Modal';
 import { ConfirmModal } from '../../../shared/components/ConfirmModal';
 import { formatRupiah, formatWeight, mediaUrl, plural } from '../../../shared/lib/format';
@@ -14,6 +14,8 @@ import { AddressFormModal } from '../../account/components/AddressFormModal';
 import { useCart } from '../../cart';
 import { PendingCheckoutBanner } from '../components/PendingCheckoutBanner';
 import { etdLabel } from '../lib';
+import { TermsCheckbox } from '../../legal/TermsCheckbox';
+import { TERMS_VERSION } from '../../legal/meta';
 
 const optionKey = (o) => `${o.code}|${o.service}`;
 
@@ -79,7 +81,7 @@ function PackageCard({ pkg, index, total, choice, onChoose }) {
             {i.image ? <img src={mediaUrl(i.image)} alt="" className="h-14 w-14 rounded-xl object-cover" /> : <div className="h-14 w-14 rounded-xl bg-dark-100" />}
             <div className="min-w-0 flex-1">
               <p className="line-clamp-1 text-sm font-semibold">{i.name}</p>
-              <p className="text-xs text-dark-500">Qty {i.quantity}{i.offerId ? ' · your deal price' : ''}</p>
+              <p className="text-xs text-dark-500">Qty {i.quantity}{i.offerId ? ' · your accepted price' : ''}</p>
             </div>
             <Price amount={i.unitPrice * i.quantity} strike={i.offerId ? i.listPrice * i.quantity : null} className="text-sm" />
           </li>
@@ -145,6 +147,7 @@ export default function CheckoutPage() {
   const [addOpen, setAddOpen] = useState(false);
   const [choices, setChoices] = useState({});
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [acceptedCheckout, setAcceptedCheckout] = useState(null);
 
   // Items: "Buy now" (one listing), or the available bag items — only the ticked ones when
   // the bag sent ?items=, otherwise everything (optionally one seller via ?seller=).
@@ -193,20 +196,35 @@ export default function CheckoutPage() {
   const shippingTotal = chosen.reduce((s, c) => s + (c.option?.fee ?? 0), 0);
   const itemsTotal = quote.data?.itemsTotal ?? 0;
   const grandTotal = itemsTotal + shippingTotal;
+  const available = quote.data?.balance?.total ?? 0;
+  const [useBalance, setUseBalance] = useState(true);
+  const balanceApplied = useBalance ? Math.min(available, grandTotal) : 0;
+  const amountDue = grandTotal - balanceApplied;
+  const paidByBalance = grandTotal > 0 && amountDue === 0;
   const blocked = !packages.length || chosen.some((c) => !c.option);
   const expiryMinutes = quote.data?.paymentExpiryMinutes ?? 30;
+  const checkoutDetails = JSON.stringify([addressId, items, choices, grandTotal, balanceApplied]);
+  const acceptedTerms = acceptedCheckout === checkoutDetails;
 
   const create = useMutation({
     mutationFn: () =>
       checkoutApi.create({
         addressId,
         items,
+        termsVersion: TERMS_VERSION,
+        useBalance: balanceApplied > 0,
         packages: chosen.map(({ pkg, option }) => ({ sellerId: pkg.seller.id, courierCode: option.code, courierService: option.service, shippingFee: option.fee })),
       }),
     onSuccess: (checkout) => {
       qc.invalidateQueries({ queryKey: ['checkout-pending'] });
       qc.invalidateQueries({ queryKey: ['cart'] });
       qc.invalidateQueries({ queryKey: ['product'] });
+      qc.invalidateQueries({ queryKey: ['wallet'] });
+      if (checkout.status === 'PAID') {
+        toast.success('Paid with your balance. The seller has been told to ship.');
+        navigate(`/checkout/${checkout.id}`, { replace: true });
+        return;
+      }
       navigate(`/checkout/${checkout.id}?pay=1`, { replace: true });
     },
     onError: (err) => {
@@ -273,16 +291,31 @@ export default function CheckoutPage() {
               <div className="flex justify-between"><dt className="text-dark-500">Items</dt><dd className="font-semibold">{formatRupiah(itemsTotal)}</dd></div>
               <div className="flex justify-between"><dt className="text-dark-500">Shipping ({plural(packages.length, 'parcel')})</dt><dd className="font-semibold">{formatRupiah(shippingTotal)}</dd></div>
               <div className="flex justify-between border-t-2 border-dark-100 pt-2 text-base"><dt className="font-bold">Total</dt><dd><Price amount={grandTotal} className="text-xl" /></dd></div>
+              {balanceApplied > 0 && (
+                <>
+                  <div className="flex justify-between text-emerald-700"><dt>Paid with balance</dt><dd className="font-semibold">−{formatRupiah(balanceApplied)}</dd></div>
+                  <div className="flex justify-between text-base"><dt className="font-bold">{paidByBalance ? 'Left to pay' : 'Pay with QRIS'}</dt><dd className="font-display text-lg font-extrabold">{formatRupiah(amountDue)}</dd></div>
+                </>
+              )}
             </dl>
-            <Button size="lg" pop className="mt-5 w-full" disabled={blocked || quote.isFetching || !!quote.error} onClick={() => setConfirmOpen(true)}>
-              <QrCode size={18} /> Pay with QRIS
+            {available > 0 && (
+              <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-2xl border-2 border-dark-100 p-3 hover:border-ink">
+                <Checkbox checked={useBalance} onChange={setUseBalance} label="Use my balance" />
+                <span className="min-w-0 text-sm">
+                  <span className="flex items-center gap-1.5 font-bold"><Wallet size={15} /> Use my balance</span>
+                  <span className="block text-xs text-dark-500">{formatRupiah(available)} available. Refund money is used first, then earnings.</span>
+                </span>
+              </label>
+            )}
+            <Button size="lg" pop className="mt-5 w-full" disabled={blocked || quote.isFetching || !!quote.error} onClick={() => { setAcceptedCheckout(null); setConfirmOpen(true); }}>
+              {paidByBalance ? <><Wallet size={18} /> Pay with balance</> : <><QrCode size={18} /> Pay {balanceApplied > 0 ? `${formatRupiah(amountDue)} ` : ''}with QRIS</>}
             </Button>
             <ul className="mt-4 space-y-2 text-xs text-dark-600">
-              <li className="flex gap-2"><ShieldCheck size={14} className="mt-0.5 flex-shrink-0 text-emerald-600" /> Your money is held by Spill the Bill and only goes to the seller after you confirm you received your item.</li>
+              <li className="flex gap-2"><ShieldCheck size={14} className="mt-0.5 flex-shrink-0 text-emerald-600" /> The seller gets paid when the order completes, either after you confirm receipt or at the automatic completion deadline.</li>
               <li className="flex gap-2"><ShieldCheck size={14} className="mt-0.5 flex-shrink-0 text-emerald-600" /> Items are reserved for {expiryMinutes} minutes while you pay.</li>
-              <li className="flex gap-2"><ShieldCheck size={14} className="mt-0.5 flex-shrink-0 text-emerald-600" /> Sellers must ship within 2 business days, or you get a full refund.</li>
+              <li className="flex gap-2"><ShieldCheck size={14} className="mt-0.5 flex-shrink-0 text-emerald-600" /> Sellers must ship within 3 days, or you get a full refund.</li>
             </ul>
-            <p className="mt-3 text-[11px] text-dark-400">By paying you agree to our buyer protection rules. <Link to="/cart" className="underline">Back to bag</Link></p>
+            <p className="mt-3 text-[11px] text-dark-500"><Link to="/cart" className="underline">Back to bag</Link></p>
           </div>
         </aside>
       </div>
@@ -292,16 +325,22 @@ export default function CheckoutPage() {
       <ConfirmModal
         isOpen={confirmOpen}
         variant="primary"
-        title={`Pay ${formatRupiah(grandTotal)}?`}
+        title={paidByBalance ? `Pay ${formatRupiah(grandTotal)} from your balance?` : `Pay ${formatRupiah(amountDue)}?`}
         message={
           <span>
-            We’ll reserve {plural(items.reduce((s, i) => s + i.quantity, 0), 'item')} for {expiryMinutes} minutes and open the QRIS payment window.
+            {paidByBalance
+              ? 'The order is paid right away from your balance. No QRIS needed.'
+              : `We’ll reserve ${plural(items.reduce((s, i) => s + i.quantity, 0), 'item')} for ${expiryMinutes} minutes and open the QRIS payment window.${balanceApplied > 0 ? ` ${formatRupiah(balanceApplied)} comes from your balance and goes back to it if you don’t pay.` : ''}`}
             {packages.length > 1 ? ` This creates ${packages.length} orders, one per seller.` : ''}
           </span>
         }
-        confirmLabel={create.isPending ? 'Placing order…' : 'Place order & pay'}
+        confirmation={<TermsCheckbox checked={acceptedTerms} onChange={(checked) => setAcceptedCheckout(checked ? checkoutDetails : null)} disabled={create.isPending}>
+          I have checked the items, delivery details and total, and agree to the
+        </TermsCheckbox>}
+        confirmDisabled={!acceptedTerms || blocked || quote.isFetching || !!quote.error || create.isPending}
+        confirmLabel={create.isPending ? 'Placing order…' : paidByBalance ? 'Place order' : 'Place order & pay'}
         onCancel={() => !create.isPending && setConfirmOpen(false)}
-        onConfirm={() => !create.isPending && create.mutate()}
+        onConfirm={() => acceptedTerms && !blocked && !quote.isFetching && !quote.error && !create.isPending && create.mutate()}
       />
     </div>
   );

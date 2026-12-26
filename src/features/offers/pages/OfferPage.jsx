@@ -20,13 +20,13 @@ const ACTION_LABEL = {
   ACCEPT: 'accepted',
   REJECT: 'declined',
   END: 'ended the negotiation at',
-  CANCEL: 'cancelled the deal at',
+  CANCEL: 'decided not to buy at',
 };
 
 function Rules() {
   const [open, setOpen] = useState(false);
   const { config } = useAppConfig();
-  const o = config?.offers ?? { ttlDays: 7, maxCounters: 3, rejectLimit: 3, minRatio: 0.5 };
+  const o = { ttlDays: 7, dealPayDays: 3, maxCounters: 3, rejectLimit: 3, ...config?.offers };
   return (
     <div className="card p-4">
       <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-center justify-between text-left text-sm font-bold" aria-expanded={open}>
@@ -35,12 +35,12 @@ function Rules() {
       </button>
       {open && (
         <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-dark-600">
-          <li>Prices must be at least {Math.round(o.minRatio * 100)}% of the listed price.</li>
           <li>Each side has {o.ttlDays} days to reply, otherwise the negotiation expires.</li>
           <li>Up to {o.maxCounters} counter prices per negotiation in total. After that you can only accept or decline.</li>
           <li>If a seller declines {o.rejectLimit} of your prices on the same item, you can negotiate on it again after 24 hours.</li>
-          <li>An agreed deal does not reserve the item — the first person to pay gets it.</li>
-          <li>If the seller lowers the price below your deal, you pay the lower price.</li>
+          <li>Once a price is agreed the seller can’t take it back. The buyer has {o.dealPayDays} days to pay, otherwise the accepted offer expires.</li>
+          <li>An accepted offer does not reserve the item. The first person to pay gets it.</li>
+          <li>If the seller lowers the price below your accepted price, you pay the lower price.</li>
           <li>Negotiation uses amounts only. Buyers and sellers cannot chat.</li>
         </ul>
       )}
@@ -95,13 +95,16 @@ function statusExplainer(offer) {
         : { tone: 'amber', title: 'Waiting for the buyer', body: `The buyer can accept, counter or end the negotiation${until ? ` until ${until}` : ''}.` };
     case 'ACCEPTED':
       return isBuyer
-        ? { tone: 'lime', title: `Deal agreed at ${formatRupiah(deal)}`, body: 'Check out soon — the item is not reserved and the first person to pay gets it.' }
-        : { tone: 'lime', title: `Deal agreed at ${formatRupiah(deal)}`, body: 'The buyer can now check out at this price. We will notify you as soon as they pay. Other buyers can still buy at the listed price.' };
+        ? { tone: 'lime', title: `Offer accepted at ${formatRupiah(deal)}`, body: `Pay${until ? ` before ${until}` : ' soon'}, or the accepted offer expires. The item is not reserved: the first person to pay gets it.` }
+        : { tone: 'lime', title: `Offer accepted at ${formatRupiah(deal)}`, body: `The buyer has${until ? ` until ${until}` : ' 3 days'} to pay at this price. We will notify you as soon as they do. Other buyers can still buy at your listed price meanwhile.` };
     case 'COMPLETED':
       return { tone: 'lime', title: 'Bought', body: isBuyer ? 'You bought this item with the agreed price. Track it in your purchases.' : 'The buyer paid. Find the order in your sales.' };
     case 'REJECTED':
       return { tone: 'gray', title: 'Price declined', body: isBuyer ? 'You can negotiate again from the item page or buy it at the listed price. If the seller declines 3 of your prices on this item, negotiation is paused for 24 hours.' : 'You declined this price.' };
     case 'EXPIRED':
+      if (offer.closeReason?.startsWith('Not paid')) {
+        return { tone: 'gray', title: 'Offer expired', body: isBuyer ? 'You did not pay within the time limit, so the agreed price ended. You can still buy at the listed price or negotiate again.' : 'The buyer did not pay within the time limit.' };
+      }
       return { tone: 'gray', title: 'Negotiation expired', body: 'Nobody replied within the time limit.' + (isBuyer ? ' You can negotiate again from the item page.' : '') };
     case 'ENDED':
       return { tone: 'gray', title: 'Negotiation ended', body: offer.closeReason ?? 'The buyer ended the negotiation.' };
@@ -162,7 +165,7 @@ export default function OfferPage() {
       qc.invalidateQueries({ queryKey: ['product'] });
       qc.invalidateQueries({ queryKey: ['cart'] });
       setCountering(false);
-      toast.success({ ACCEPT: 'Deal agreed!', REJECT: 'Price declined', COUNTER: 'Counter price sent', END: 'Negotiation ended', CANCEL: 'Deal cancelled' }[action] ?? 'Done');
+      toast.success({ ACCEPT: 'Offer accepted!', REJECT: 'Price declined', COUNTER: 'Counter price sent', END: 'Negotiation ended', CANCEL: 'Offer closed' }[action] ?? 'Done');
     },
     onError: (err) => {
       toast.error(errorMessage(err));
@@ -197,13 +200,14 @@ export default function OfferPage() {
             {offer.product.image && <img src={mediaUrl(offer.product.image)} alt="" className="h-full w-full object-cover" />}
           </div>
           <div className="min-w-0 flex-1">
+            <StatusPill map={OFFER_STATUS} status={offer.status} className="mb-1 sm:hidden" />
             <p className="line-clamp-2 font-bold">{offer.product.name}</p>
             <p className="text-sm text-dark-500">
               Listed at <strong className="text-ink">{formatRupiah(offer.listPrice)}</strong>
               {offer.listPriceAtStart !== offer.listPrice && <span> (was {formatRupiah(offer.listPriceAtStart)} when the negotiation started)</span>}
             </p>
           </div>
-          <StatusPill map={OFFER_STATUS} status={offer.status} />
+          <StatusPill map={OFFER_STATUS} status={offer.status} className="hidden flex-shrink-0 sm:inline-flex" />
         </Link>
       )}
 
@@ -218,6 +222,9 @@ export default function OfferPage() {
           <p>{explainer.body}</p>
           {PENDING.includes(offer.status) && offer.expiresAt && (
             <p className="mt-1 font-semibold"><Countdown to={offer.expiresAt} suffix=" left to reply" expired="Expired" /></p>
+          )}
+          {offer.status === 'ACCEPTED' && offer.expiresAt && (
+            <p className="mt-1 font-semibold"><Countdown to={offer.expiresAt} suffix=" left to pay" expired="Time is up" /></p>
           )}
         </Notice>
       )}
@@ -243,8 +250,8 @@ export default function OfferPage() {
                       variant: 'success',
                       title: `Accept ${formatRupiah(offer.amount)}?`,
                       message: isBuyer
-                        ? 'You agree to buy at this price. Check out right after — the item is not reserved.'
-                        : 'The buyer can then check out at this price. Other buyers can still buy at your listed price until someone pays.',
+                        ? `You agree to buy at this price and have ${config?.offers?.dealPayDays ?? 3} days to pay. The item is not reserved, so check out soon.`
+                        : `You can’t take this back. The buyer gets ${config?.offers?.dealPayDays ?? 3} days to pay at this price. Other buyers can still buy at your listed price until someone pays.`,
                       confirmLabel: 'Accept',
                     })
                   }
@@ -290,13 +297,13 @@ export default function OfferPage() {
                   onClick={() =>
                     run('CANCEL', {
                       variant: 'danger',
-                      title: 'Cancel the agreed deal?',
-                      message: isBuyer ? 'The deal price will no longer apply to you.' : 'The buyer will no longer be able to buy at the agreed price. They will be notified.',
-                      confirmLabel: 'Cancel deal',
+                      title: 'Not buying at this price?',
+                      message: 'The agreed price ends and the seller is told. You can still buy at the listed price later.',
+                      confirmLabel: 'Not buying',
                     })
                   }
                 >
-                  Cancel deal
+                  Not buying
                 </Button>
               )}
             </div>

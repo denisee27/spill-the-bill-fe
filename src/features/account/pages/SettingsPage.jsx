@@ -4,11 +4,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Helmet } from 'react-helmet-async';
 import toast from 'react-hot-toast';
 import clsx from 'clsx';
-import { Camera, Landmark, LogOut, Mail, MapPin, Store, Truck, User } from 'lucide-react';
+import { Camera, KeyRound, Landmark, LogOut, Mail, MapPin, Store, Truck, User } from 'lucide-react';
 import { accountApi, errorMessage } from '../../../shared/api';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { Avatar, Button, ErrorState, Field, Input, Notice, PageHeader, Skeleton } from '../../../shared/ui';
 import { ConfirmModal } from '../../../shared/components/ConfirmModal';
+import { PasswordConfirmField } from '../../../shared/components/PasswordConfirmField';
 import { formatDay } from '../../../shared/lib/format';
 import { AddressBook, AddressLines } from '../components/AddressBook';
 import { PayoutAccountForm } from '../components/PayoutAccountForm';
@@ -94,7 +95,7 @@ function ProfileTab() {
     setErrors(next);
     if (Object.keys(next).length) return;
     const body = buildBody();
-    if (!Object.keys(body).length) return toast('Nothing to save', { icon: 'ℹ️' });
+    if (!Object.keys(body).length) return toast('Nothing to save');
     if (body.username) return setConfirmUsername(true);
     save.mutate(body);
     return undefined;
@@ -176,7 +177,7 @@ function SellingTab() {
   return (
     <div className="space-y-5">
       <section className="card p-5 sm:p-6">
-        <h2 className="mb-1 flex items-center gap-2 text-lg font-extrabold"><Landmark size={18} /> Payout bank account</h2>
+        <h2 className="mb-1 flex items-center gap-2 text-lg font-extrabold"><Landmark size={18} /> Bank account for withdrawals</h2>
         <p className="mb-4 text-sm text-dark-500">Withdrawals from your wallet are sent here.</p>
         <PayoutAccountForm current={status.payoutAccount} />
       </section>
@@ -198,6 +199,50 @@ function SellingTab() {
   );
 }
 
+function ChangePassword() {
+  const [current, setCurrent] = useState('');
+  const [next, setNext] = useState('');
+  const [again, setAgain] = useState('');
+  const [errors, setErrors] = useState({});
+  const change = useMutation({
+    mutationFn: () => accountApi.changePassword(current, next),
+    onSuccess: () => {
+      toast.success('Password changed. Login buttons in older emails no longer work.');
+      setCurrent(''); setNext(''); setAgain(''); setErrors({});
+    },
+    onError: (err) => {
+      if (err?.response?.status === 403) setErrors({ current: errorMessage(err) });
+      else setErrors({ next: errorMessage(err) });
+    },
+  });
+  const submit = (e) => {
+    e.preventDefault();
+    const errs = {};
+    if (!current) errs.current = 'Enter your current password.';
+    if (next.length < 8) errs.next = 'Use at least 8 characters.';
+    else if (next === current) errs.next = 'Pick a password you have not used here.';
+    if (again !== next) errs.again = 'The passwords do not match.';
+    setErrors(errs);
+    if (!Object.keys(errs).length) change.mutate();
+  };
+  return (
+    <section className="card p-5 sm:p-6">
+      <h2 className="mb-1 flex items-center gap-2 text-lg font-extrabold"><KeyRound size={18} aria-hidden /> Change password</h2>
+      <p className="mb-4 text-sm text-dark-500">Forgot it? Log out and use “Forgot password?” on the login screen.</p>
+      <form noValidate onSubmit={submit} className="grid gap-4 sm:max-w-sm">
+        <PasswordConfirmField label="Current password" hint="The one you use to log in now." value={current} onChange={setCurrent} error={errors.current} />
+        <Field label="New password" error={errors.next}>
+          <Input type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} error={errors.next} />
+        </Field>
+        <Field label="Repeat new password" error={errors.again}>
+          <Input type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} error={errors.again} />
+        </Field>
+        <div><Button type="submit" loading={change.isPending}>Change password</Button></div>
+      </form>
+    </section>
+  );
+}
+
 function AccountTab() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -208,8 +253,9 @@ function AccountTab() {
         <h2 className="mb-3 text-lg font-extrabold">Sign-in</h2>
         <p className="label">Email</p>
         <p className="font-semibold">{user.email}</p>
-        <p className="hint">To change your password, log out and use “Forgot password?” on the login screen.</p>
+        <p className="hint">Buttons in our notification emails to this address log you in with one tap.</p>
       </section>
+      <ChangePassword />
       <section className="card p-5 sm:p-6">
         <h2 className="mb-1 text-lg font-extrabold">Log out</h2>
         <p className="mb-4 text-sm text-dark-500">You will need your email and password to log back in.</p>

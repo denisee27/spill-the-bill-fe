@@ -1,7 +1,9 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { LoginModal } from '../../features/auth/components/LoginModal';
 import { useAuth } from '../../features/auth/hooks/useAuth';
+
+// Loaded the first time someone opens it, so guests browsing don't download the forms.
+const LoginModal = lazy(() => import('../../features/auth/components/LoginModal').then((m) => ({ default: m.LoginModal })));
 
 const AuthModalContext = createContext({ openAuth: () => {}, requireAuth: () => false });
 
@@ -21,7 +23,7 @@ export function AuthModalProvider({ children }) {
 
   const openAuth = useCallback((tab = 'login', after = null) => {
     afterRef.current = after;
-    setState({ open: true, tab });
+    setState({ open: true, tab, loaded: true });
   }, []);
 
   const requireAuth = useCallback((after) => {
@@ -54,7 +56,11 @@ export function AuthModalProvider({ children }) {
   return (
     <AuthModalContext.Provider value={{ openAuth, requireAuth }}>
       {children}
-      <LoginModal isOpen={state.open} initialTab={state.tab} onClose={() => setState((s) => ({ ...s, open: false }))} onSuccess={onSuccess} />
+      {(state.open || state.loaded) && (
+        <Suspense fallback={null}>
+          <LoginModal isOpen={state.open} initialTab={state.tab} onClose={() => setState((s) => ({ ...s, open: false }))} onSuccess={onSuccess} />
+        </Suspense>
+      )}
     </AuthModalContext.Provider>
   );
 }

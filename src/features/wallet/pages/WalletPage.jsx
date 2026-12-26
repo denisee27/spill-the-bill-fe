@@ -18,11 +18,13 @@ const ledgerLabel = (t) => {
   switch (t.type) {
     case 'ORDER_RELEASE': return 'Sale completed';
     case 'REFUND_CREDIT': return t.note?.toLowerCase().includes('late payment') ? 'Late payment returned' : 'Refund';
-    case 'RETURN_POSTAGE': return t.amount > 0 ? 'Return postage reimbursed' : 'Return postage paid to buyer';
+    case 'RETURN_POSTAGE': return t.amount > 0 ? 'Return shipping cost paid back' : 'Return shipping cost paid to buyer';
     case 'WITHDRAWAL': return 'Withdrawal';
-    case 'WITHDRAWAL_FEE': return 'Withdrawal fee';
+    case 'WITHDRAWAL_FEE': return 'Bank transfer fee (BI-FAST)';
     case 'WITHDRAWAL_REVERSAL': return 'Withdrawal returned';
     case 'ADJUSTMENT': return 'Adjustment by Spill the Bill';
+    case 'CHECKOUT_PAYMENT': return 'Spent on an order';
+    case 'CHECKOUT_PAYMENT_RETURN': return 'Order not paid: balance returned';
     default: return t.type.replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
   }
 };
@@ -121,7 +123,7 @@ function Withdrawals({ items }) {
                   {formatRupiah(w.netAmount)} to {w.bankName} {mask(w.accountNumber)}
                 </p>
                 <p className="text-xs text-dark-500">
-                  {w.bucket === 'EARNINGS' ? 'From earnings' : 'From refund balance'} · deducted {formatRupiah(w.amount)}{w.fee ? ` (fee ${formatRupiah(w.fee)})` : ''} · {formatWIB(w.createdAt)}
+                  {w.bucket === 'EARNINGS' ? 'From earnings' : 'From refund balance'} · deducted {formatRupiah(w.amount)}{w.fee ? ` (BI-FAST fee ${formatRupiah(w.fee)})` : ''} · {formatWIB(w.createdAt)}
                 </p>
               </div>
               <StatusPill map={WITHDRAWAL_STATUS} status={w.status} className="flex-shrink-0" />
@@ -177,7 +179,7 @@ export default function WalletPage() {
   return (
     <div className="page max-w-4xl">
       <Helmet><title>Wallet · Spill the Bill</title></Helmet>
-      <PageHeader title="Wallet" subtitle="Your earnings from sales and any refunds. Withdraw to your bank account any time." />
+      <PageHeader title="Wallet" subtitle="Your balance from sales and refunds. Spend it at checkout or withdraw it to your bank account." />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2">
         <BalanceCard
@@ -188,7 +190,7 @@ export default function WalletPage() {
           lines={[
             earnings.incoming > 0 && `${formatRupiah(earnings.incoming)} on the way from orders in progress`,
             earnings.pendingWithdrawal > 0 && `${formatRupiah(earnings.pendingWithdrawal)} being withdrawn`,
-            `Minimum ${formatRupiah(earnings.minimum)} · fee ${formatRupiah(earnings.fee)} per withdrawal`,
+            `Minimum ${formatRupiah(earnings.minimum)} · BI-FAST transfer fee ${formatRupiah(earnings.fee)}`,
           ]}
         >
           <Button className="w-full" onClick={() => setWithdrawBucket('EARNINGS')} disabled={!canEarnings}>Withdraw earnings</Button>
@@ -199,7 +201,7 @@ export default function WalletPage() {
           icon={ArrowDownLeft}
           amount={refund.balance}
           tone="bg-sky2-soft"
-          lines={[refund.pendingWithdrawal > 0 && `${formatRupiah(refund.pendingWithdrawal)} being withdrawn`, 'Refunds from cancelled or returned purchases', 'Free to withdraw, no minimum']}
+          lines={[refund.pendingWithdrawal > 0 && `${formatRupiah(refund.pendingWithdrawal)} being withdrawn`, 'Refunds from cancellations and approved claims', 'Free to withdraw']}
         >
           <Button variant="outline" className="w-full" onClick={() => setWithdrawBucket('REFUND')} disabled={!canRefund}>Withdraw refund</Button>
         </BalanceCard>

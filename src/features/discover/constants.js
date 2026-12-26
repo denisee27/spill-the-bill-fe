@@ -14,6 +14,6 @@ export const REPORT_REASONS = [
   { value: 'MISLEADING', label: 'Misleading photos or description' },
   { value: 'OFFENSIVE', label: 'Offensive content' },
   { value: 'SPAM', label: 'Spam or duplicate' },
-  { value: 'CONTACT_INFO', label: 'Asks to deal outside Spill the Bill' },
+  { value: 'CONTACT_INFO', label: 'Asks to buy or pay outside Spill the Bill' },
   { value: 'OTHER', label: 'Something else' },
 ];

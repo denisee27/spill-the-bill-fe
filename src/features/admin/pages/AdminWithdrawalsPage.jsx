@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { Banknote, Upload, Receipt, CheckCircle2, XCircle } from 'lucide-react';
+import { Banknote, Upload, Receipt, CheckCircle2, XCircle, ChevronDown } from 'lucide-react';
 import { adminApi, errorMessage } from '../../../shared/api';
 import { PageHeader, Tabs, StatusPill, ErrorState, EmptyState, Skeleton, Pagination, Button, KeyValue, Notice } from '../../../shared/ui';
 import { formatRupiah, formatWIB, timeAgo, mediaUrl } from '../../../shared/lib/format';
@@ -95,6 +95,44 @@ function PayDialog({ w, onClose }) {
   );
 }
 
+function FundingSources({ w }) {
+  const sources = w.sources ?? [];
+  const covered = sources.reduce((s, x) => s + x.amount, 0);
+  if (!sources.length) return <p className="mt-4 rounded-2xl bg-dark-50 p-3 text-xs text-dark-500">No ledger credits found for this withdrawal.</p>;
+  return (
+    <details className="group mt-4 rounded-2xl border-2 border-dark-100" open={w.status === 'PENDING'}>
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-sm font-bold">
+        <span>Source of funds · {sources.length} {sources.length === 1 ? 'credit' : 'credits'}</span>
+        <ChevronDown size={16} className="transition-transform group-open:rotate-180" aria-hidden />
+      </summary>
+      <ul className="divide-y divide-dark-100 border-t-2 border-dark-100 text-sm">
+        {sources.map((s, idx) => (
+          <li key={idx} className="space-y-1 px-3 py-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-semibold">{s.label}</span>
+              {s.order && <Link to={`/admin/orders/${s.order.id}`} className="font-mono text-xs underline">{s.order.code}</Link>}
+              {s.order && <span className="text-xs text-dark-500">@{s.order.buyer} → @{s.order.seller}</span>}
+              <span className="ml-auto font-bold">{formatRupiah(s.amount)}</span>
+            </div>
+            {s.payments.map((p) => (
+              <div key={p.providerOrderId} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-dark-600">
+                <span className="font-semibold uppercase">{p.paymentType ?? 'Midtrans'}</span>
+                <span className="flex items-center gap-1 font-mono">Order ID {p.providerOrderId}<CopyButton text={p.providerOrderId} label="Copy Midtrans order ID" /></span>
+                {p.transactionId && <span className="flex items-center gap-1 font-mono">Transaction ID {p.transactionId}<CopyButton text={p.transactionId} label="Copy Midtrans transaction ID" /></span>}
+                <span>{formatRupiah(p.amount)}{p.paidAt && ` · paid ${formatWIB(p.paidAt)}`}</span>
+              </div>
+            ))}
+            {s.order?.paidWithBalance > 0 && <p className="text-xs text-dark-500">{formatRupiah(s.order.paidWithBalance)} of that order was paid from the buyer’s balance.</p>}
+            {!s.payments.length && !s.order?.paidWithBalance && s.note && <p className="text-xs text-dark-500">{s.note}</p>}
+            <p className="text-[11px] text-dark-400">Credited {formatWIB(s.createdAt)}</p>
+          </li>
+        ))}
+      </ul>
+      {covered < w.amount && <p className="border-t-2 border-dark-100 px-3 py-2 text-xs text-amber-700">Only {formatRupiah(covered)} of {formatRupiah(w.amount)} is traced to credits. Check the user’s ledger before sending.</p>}
+    </details>
+  );
+}
+
 function WithdrawalCard({ w, onPay, onReject, onReceipt }) {
   return (
     <div className="card p-4 sm:p-5">
@@ -111,7 +149,7 @@ function WithdrawalCard({ w, onPay, onReject, onReceipt }) {
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <KeyValue rows={[
           ['Amount', formatRupiah(w.amount)],
-          ['Fee', formatRupiah(w.fee)],
+          ['Bank transfer (BI-FAST)', w.fee ? formatRupiah(w.fee) : 'Free'],
           ['To transfer', formatRupiah(w.netAmount), true],
         ]} />
         <div className="rounded-2xl bg-dark-50 p-3 text-sm">
@@ -120,6 +158,7 @@ function WithdrawalCard({ w, onPay, onReject, onReceipt }) {
           <p className="flex items-center gap-1 text-dark-600">{w.accountHolder} <CopyButton text={w.accountHolder} label="Copy account holder" /></p>
         </div>
       </div>
+      <FundingSources w={w} />
       {w.status === 'REJECTED' && w.rejectReason && <p className="mt-3 text-sm text-red-700">Returned: {w.rejectReason}</p>}
       {w.processedAt && <p className="mt-2 text-xs text-dark-500">Processed {formatWIB(w.processedAt)}</p>}
       <div className="mt-4 flex flex-wrap justify-end gap-2">

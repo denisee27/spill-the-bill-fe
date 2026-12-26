@@ -13,10 +13,7 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     authService
       .getMe()
-      .then((data) => {
-        const userData = data?.data || data?.user || data;
-        setUser(userData);
-      })
+      .then((u) => setUser(u ?? null))
       .catch(() => {
         setUser(null);
       })
@@ -76,10 +73,9 @@ export function AuthProvider({ children }) {
   /** Re-read the session user (after profile, username, avatar or seller changes). */
   const refreshUser = useCallback(async () => {
     try {
-      const data = await authService.getMe();
-      const userData = data?.data || data?.user || data;
-      setUser(userData?.id ? userData : null);
-      return userData;
+      const u = await authService.getMe();
+      setUser(u?.id ? u : null);
+      return u;
     } catch {
       return null;
     }

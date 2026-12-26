@@ -1,20 +1,40 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" href="/logo.png" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="description" content="Spill the Bill — buy and sell preloved fashion. List in minutes, negotiate prices, pay safely with QRIS." />
-    <meta name="theme-color" content="#0b0b0f" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <title>Spill the Bill — Preloved marketplace</title>
-    <!-- Umami Cloud analytics: counts visits on the production domain only (not localhost / ngrok). -->
-    <script defer src="https://cloud.umami.is/script.js" data-website-id="00bf1d84-a1da-4d6b-9638-5bb477f78b25" data-domains="spill-the-bill.com,www.spill-the-bill.com"></script>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
-  </body>
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0b0f" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/logo-192.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <!-- Body text font only; the heading font loads with the CSS (metric-matched fallback, no layout jump). -->
+  <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <!--
+    Everything between app-head markers is replaced by the backend for public pages
+    (/, /browse, /c/:slug, /p/:slug, /u/:username, /terms, /privacy) with page-specific
+    title, description, canonical, Open Graph and JSON-LD. Keep the markers.
+  -->
+  <!--app-head-->
+  <title>Spill the Bill · Buy and sell preloved fashion</title>
+  <meta data-ssr name="description" content="Buy and sell preloved fashion in Indonesia. List in minutes, make offers, and pay safely with QRIS. Your money is held until the item arrives." />
+  <meta data-ssr property="og:site_name" content="Spill the Bill" />
+  <meta data-ssr property="og:type" content="website" />
+  <meta data-ssr property="og:title" content="Spill the Bill · Buy and sell preloved fashion" />
+  <meta data-ssr property="og:description" content="Buy and sell preloved fashion in Indonesia. List in minutes, make offers, and pay safely with QRIS." />
+  <meta data-ssr property="og:image" content="https://spill-the-bill.com/og-image.jpg" />
+  <meta data-ssr property="og:image:width" content="1200" />
+  <meta data-ssr property="og:image:height" content="630" />
+  <meta data-ssr property="og:locale" content="en_ID" />
+  <meta data-ssr name="twitter:card" content="summary_large_image" />
+  <!--/app-head-->
+  <!-- Umami Cloud analytics: cookieless, counts visits on the production domain only. -->
+  <script defer src="https://cloud.umami.is/script.js" data-website-id="00bf1d84-a1da-4d6b-9638-5bb477f78b25" data-domains="spill-the-bill.com,www.spill-the-bill.com"></script>
+</head>
+
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/main.jsx"></script>
+</body>
+
 </html>

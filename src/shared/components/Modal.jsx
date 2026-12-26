@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { usePresence } from '../hooks/usePresence';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import clsx from 'clsx';
@@ -36,7 +37,9 @@ export function Modal({
     return () => window.removeEventListener('keydown', handler);
   }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
+  // Stays mounted briefly after closing so the dialog animates out instead of vanishing.
+  const { mounted, closing } = usePresence(isOpen);
+  if (!mounted) return null;
 
   const sizes = {
     sm: 'max-w-md',
@@ -48,13 +51,14 @@ export function Modal({
   return createPortal(
     <div className={clsx(
       'fixed inset-0 z-50 flex justify-center',
+      closing && 'pointer-events-none',
       // Sheet: docked to the bottom edge on phones, centred like a normal dialog from sm up.
       sheet ? 'items-end p-0 sm:items-center sm:p-4' : 'items-center p-4',
     )}>
       {/* Backdrop */}
       <div
-        className="absolute inset-0 bg-black/50 backdrop-blur-sm"
-        onClick={onClose}
+        className={clsx('absolute inset-0 bg-black/50 backdrop-blur-sm', closing ? 'animate-fade-out' : 'animate-fade-in')}
+        onClick={closing ? undefined : onClose}
       />
       {/* Panel */}
       <div
@@ -62,7 +66,8 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={title ? 'modal-title' : undefined}
         className={clsx(
-          'relative w-full bg-white shadow-2xl z-10 max-h-[90vh] flex flex-col animate-fade-up',
+          'relative w-full bg-white shadow-2xl z-10 max-h-[90vh] flex flex-col',
+          closing ? 'animate-modal-out pointer-events-none' : 'animate-modal-in',
           sheet ? 'rounded-t-3xl sm:rounded-3xl border-2 border-ink' : 'rounded-3xl border-2 border-ink',
           sizes[size]
         )}

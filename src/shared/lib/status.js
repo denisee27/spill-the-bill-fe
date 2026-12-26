@@ -14,7 +14,7 @@ export const ORDER_STATUS = {
 export const OFFER_STATUS = {
   PENDING_SELLER: { label: 'Waiting for seller', tone: 'amber' },
   PENDING_BUYER: { label: 'Waiting for buyer', tone: 'amber' },
-  ACCEPTED: { label: 'Deal agreed', tone: 'lime' },
+  ACCEPTED: { label: 'Offer accepted', tone: 'lime' },
   REJECTED: { label: 'Declined', tone: 'red' },
   ENDED: { label: 'Ended', tone: 'gray' },
   CANCELLED: { label: 'Cancelled', tone: 'gray' },

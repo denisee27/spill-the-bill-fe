@@ -1,3 +1,57 @@
+/* Self-hosted fonts (no third-party requests). Variable files subset to the weights we use;
+   see public/fonts/LICENSE.txt. inter-latin is preloaded in index.html. */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400 700;
+  src: url('/fonts/inter-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400 700;
+  src: url('/fonts/inter-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600 800;
+  src: url('/fonts/bricolage-grotesque-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600 800;
+  src: url('/fonts/bricolage-grotesque-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+/* Metric-matched fallbacks so text does not jump when the web fonts arrive. */
+@font-face {
+  font-family: 'Inter Fallback';
+  src: local('Arial'), local('ArialMT');
+  size-adjust: 106.5%;
+  ascent-override: 90.96%;
+  descent-override: 22.65%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Bricolage Grotesque Fallback';
+  src: local('Arial Bold'), local('Arial-BoldMT');
+  font-weight: 600 800;
+  size-adjust: 99.27%;
+  ascent-override: 93.68%;
+  descent-override: 27.2%;
+  line-gap-override: 0%;
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -55,6 +109,17 @@
   .link { @apply font-semibold underline decoration-2 underline-offset-2 hover:decoration-brand-600; }
 }
 
+/* Owner Signature: Spill the Bill's own shop. Gold, so it stands out from regular sellers. */
+@layer components {
+  .owner-gold { background: linear-gradient(135deg, #b8860b 0%, #f7d774 28%, #fff3c4 50%, #e9b949 72%, #a8740a 100%); }
+  .owner-frame { @apply owner-gold rounded-[1.6rem] p-[3px] shadow-[0_6px_24px_-8px_rgba(184,134,11,0.55)]; }
+  .owner-badge { @apply owner-gold inline-flex items-center gap-1 rounded-full border-2 border-ink px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-ink shadow-pop-sm; }
+  /* Very narrow product cards: the badge shrinks to the gold ✦ so it never runs under the heart. */
+  .card-photo { container-type: inline-size; }
+  @container (max-width: 160px) { .owner-badge { @apply gap-0 px-1.5; } .owner-badge-text { @apply sr-only; } }
+  .owner-soft { background: linear-gradient(135deg, #fff8e1 0%, #fff3c4 45%, #fde8a8 100%); }
+}
+
 @layer components {
   /* Loading placeholder: light grey block with a highlight sweeping across. */
   .skeleton {
@@ -97,3 +162,33 @@
 @media print {
   .no-print { display: none !important; }
 }
+
+/* Card → product page transition (shared/lib/viewTransition.js).
+   The card photo grows into the product photo; the rest of the page fades and rises. */
+.vt-header { view-transition-name: site-header; }
+.vt-tabbar { view-transition-name: tab-bar; }
+::view-transition-group(product-hero) {
+  animation-duration: 440ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+::view-transition-old(product-hero),
+::view-transition-new(product-hero) {
+  animation-duration: 440ms;
+  height: 100%;
+  object-fit: cover;
+}
+html[data-vt='product']::view-transition-old(root) { animation: 200ms ease-out both vt-fade-out; }
+html[data-vt='product']::view-transition-new(root) { animation: 360ms cubic-bezier(0.22, 1, 0.36, 1) 90ms both vt-rise-in; }
+@keyframes vt-fade-out { to { opacity: 0; } }
+@keyframes vt-rise-in { from { opacity: 0; transform: translateY(14px); } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
+/* Back to the list: plain cross-fade around the photo shrinking into its card. */
+html[data-vt='back']::view-transition-old(root) { animation: 200ms ease-out both vt-fade-out; }
+html[data-vt='back']::view-transition-new(root) { animation: 300ms ease-out 60ms both vt-fade-in; }
+@keyframes vt-fade-in { from { opacity: 0; } }
+/* Any other page change (smoothHistory.js): quick fade out, fade + slight rise in. */
+html[data-vt='page']::view-transition-old(root) { animation: 150ms ease-out both vt-fade-out; }
+html[data-vt='page']::view-transition-new(root) { animation: 280ms cubic-bezier(0.22, 1, 0.36, 1) 40ms both vt-rise-in-sm; }
+@keyframes vt-rise-in-sm { from { opacity: 0; transform: translateY(8px); } }

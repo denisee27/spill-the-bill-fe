@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Helmet } from 'react-helmet-async';
+import { Seo } from '../../../shared/components/SEO';
+import { profileSeo } from '../seo';
 import { CalendarDays, MapPin, Package, Pencil, Store, UserX } from 'lucide-react';
 import { productApi, profileApi } from '../../../shared/api';
 import { formatDay } from '../../../shared/lib/format';
@@ -11,6 +12,7 @@ import { useAuth } from '../../auth/hooks/useAuth';
 import { ProductGrid } from '../components/ProductCard';
 import { RatingStars } from '../components/RatingStars';
 import { RatingDistribution, ReviewList } from '../components/ReviewList';
+import { OfficialName, OwnerBadge } from '../../owner/OwnerSignature';
 
 const LIMIT = 24;
 
@@ -100,17 +102,17 @@ export default function ProfilePage() {
 
   return (
     <div className="page">
-      <Helmet>
-        <title>{`${p.name} (@${p.username}) · Spill the Bill`}</title>
-      </Helmet>
+      <Seo {...profileSeo(p)} />
 
-      <section ref={headerRef} className="relative overflow-hidden rounded-[2rem] border-2 border-ink bg-cream p-6 shadow-pop sm:p-8">
-        <div className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-lilac" aria-hidden />
+      <section ref={headerRef} className={`relative overflow-hidden rounded-[2rem] border-2 border-ink p-6 shadow-pop sm:p-8 ${p.isOfficial ? 'owner-soft' : 'bg-cream'}`}>
+        <div className={`pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full ${p.isOfficial ? 'owner-gold opacity-80' : 'bg-lilac'}`} aria-hidden />
         <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center">
           <div data-reveal><Avatar user={p} size={96} /></div>
           <div data-reveal className="min-w-0 flex-1">
-            <h1 className="h-display truncate text-3xl sm:text-4xl">{p.name}</h1>
+            {p.isOfficial && <OwnerBadge className="mb-2" />}
+            <h1 className="h-display truncate text-3xl sm:text-4xl">{p.isOfficial ? <OfficialName seller={p} size={26} /> : p.name}</h1>
             <p className="font-semibold text-dark-600">@{p.username}</p>
+            {p.isOfficial && <p className="mt-1 text-sm text-dark-700">Spill the Bill’s own picks, sold and shipped by our team.</p>}
             <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-dark-600">
               {p.rating != null ? (
                 <span className="inline-flex items-center gap-1.5 font-semibold text-ink">

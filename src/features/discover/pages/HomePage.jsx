@@ -1,6 +1,8 @@
 import { useNavigate, Link } from 'react-router-dom';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { Helmet } from 'react-helmet-async';
+import { Seo } from '../../../shared/components/SEO';
+import { homeSeo } from '../seo';
+import { browseKey, takeInitialData } from '../../../shared/lib/initialData';
 import { ArrowRight, BadgeCheck, Banknote, PackageCheck, QrCode, Recycle, Shirt, Tag } from 'lucide-react';
 import { productApi } from '../../../shared/api';
 import { useCategories } from '../../../shared/hooks/useAppConfig';
@@ -15,7 +17,7 @@ const STEPS = [
   { icon: Tag, title: 'Buy it or negotiate', text: 'Pay the listed price, or propose your own and negotiate up to 3 rounds.', bg: 'bg-lilac-soft' },
   { icon: QrCode, title: 'Pay with QRIS', text: 'One payment for your whole bag, through Midtrans. Any bank or e-wallet app works.', bg: 'bg-sky2-soft' },
   { icon: PackageCheck, title: 'We hold the money', text: 'The seller ships with tracking. Your payment stays with us until you confirm it arrived.', bg: 'bg-sun-soft' },
-  { icon: Banknote, title: 'Seller gets paid', text: 'Once you confirm (or the timer runs out), the seller’s earnings are released.', bg: 'bg-lime-soft' },
+  { icon: Banknote, title: 'Seller gets paid', text: 'Once you confirm (or the timer runs out), the seller gets paid.', bg: 'bg-lime-soft' },
 ];
 
 function SectionHeader({ title, to, linkLabel = 'See all' }) {
@@ -31,13 +33,14 @@ function SectionHeader({ title, to, linkLabel = 'See all' }) {
   );
 }
 
-function Row({ title, to, params }) {
-  const q = useQuery({ queryKey: ['products', params], queryFn: () => productApi.browse(params), staleTime: 60_000 });
+function Row({ title, to, params, subtitle, className = 'mt-14' }) {
+  const q = useQuery({ queryKey: ['products', params], queryFn: () => productApi.browse(params), staleTime: 60_000, initialData: () => takeInitialData('products', browseKey(params)) });
   const items = q.data?.items ?? [];
   if (!q.isLoading && !items.length) return null;
   return (
-    <section className="mt-14">
+    <section className={className}>
       <SectionHeader title={title} to={to} />
+      {subtitle && <p className="-mt-2 mb-4 text-sm text-dark-600">{subtitle}</p>}
       <ProductRow items={items} loading={q.isLoading} />
     </section>
   );
@@ -53,6 +56,10 @@ export default function HomePage() {
     queryKey: ['products', { sort: 'newest', limit: PAGE_SIZE, feed: 'home' }],
     queryFn: ({ pageParam }) => productApi.browse({ sort: 'newest', limit: PAGE_SIZE, page: pageParam }),
     initialPageParam: 1,
+    initialData: () => {
+      const first = takeInitialData('products', browseKey({ sort: 'newest', limit: PAGE_SIZE, page: 1 }));
+      return first ? { pages: [first], pageParams: [1] } : undefined;
+    },
     getNextPageParam: (last) => (last && last.page < last.totalPages ? last.page + 1 : undefined),
     staleTime: 30_000,
   });
@@ -64,9 +71,7 @@ export default function HomePage() {
 
   return (
     <div className="page">
-      <Helmet>
-        <title>Spill the Bill · Buy and sell preloved fashion</title>
-      </Helmet>
+      <Seo {...homeSeo()} />
 
       {/* Hero */}
       <section ref={heroRef} className="relative overflow-hidden rounded-[2rem] border-2 border-ink bg-cream px-6 py-10 shadow-pop sm:px-10 sm:py-14">
@@ -76,7 +81,7 @@ export default function HomePage() {
           <span data-reveal className="sticker -rotate-2 bg-bubble">
             <Recycle size={12} className="mr-1" /> Preloved, pre-loved more
           </span>
-          <h1 data-reveal className="h-display mt-5 text-5xl leading-[0.95] sm:text-7xl">
+          <h1 className="h-display mt-5 text-5xl leading-[0.95] sm:text-7xl">
             Spill your closet.
             <br />
             {/* `isolate` keeps the stroke behind the text but above the hero background, even after
@@ -101,7 +106,7 @@ export default function HomePage() {
               </svg>
             </span>
           </h1>
-          <p data-reveal className="mt-5 max-w-lg text-base text-dark-700 sm:text-lg">
+          <p className="mt-5 max-w-lg text-base text-dark-700 sm:text-lg">
             List what you don’t wear in minutes. Find one-of-a-kind pieces, negotiate prices, and pay safely with QRIS — your money is held until your item arrives.
           </p>
           <div data-reveal className="mt-7 flex flex-wrap gap-3">
@@ -128,6 +133,15 @@ export default function HomePage() {
         </section>
       )}
 
+      {/* Owner Signature: Spill the Bill's own picks (keep params in sync with the backend's SEO HOME_QUERIES). */}
+      <Row
+        className="mt-10"
+        title="✦ Owner Signature"
+        subtitle="Picked, sold and shipped by the Spill the Bill team."
+        to="/browse?official=true"
+        params={{ official: true, sort: 'newest', limit: 10 }}
+      />
+
       {/* Fresh drops */}
       <section className="mt-10">
         <SectionHeader title="Fresh drops" to="/browse?sort=newest" />
@@ -142,7 +156,8 @@ export default function HomePage() {
           />
         ) : (
           <>
-            <ProductGrid items={freshItems} loading={fresh.isLoading} />
+            {/* Below the hero on every screen: no need to fetch these photos first. */}
+            <ProductGrid items={freshItems} loading={fresh.isLoading} priorityCount={0} />
             {fresh.hasNextPage && (
               <div className="mt-8 flex justify-center">
                 <Button variant="outline" loading={fresh.isFetchingNextPage} onClick={() => fresh.fetchNextPage()}>
@@ -167,7 +182,7 @@ export default function HomePage() {
                 <span className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-ink bg-white">
                   <Icon size={20} />
                 </span>
-                <span className="font-display text-3xl font-extrabold text-ink/20">0{i + 1}</span>
+                <span aria-hidden className="font-display text-3xl font-extrabold text-ink/50">0{i + 1}</span>
               </div>
               <h3 className="mt-4 font-display text-lg font-extrabold">{title}</h3>
               <p className="mt-1 text-sm text-dark-700">{text}</p>

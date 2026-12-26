@@ -15,7 +15,7 @@ function Group({ title, children }) {
 
 /**
  * Filter controls. `filters` is the parsed URL state; `onChange(patch)` merges into the URL
- * (keys: category, condition, size, minPrice, maxPrice, freeShipping, negotiable).
+ * (keys: category, condition, size, minPrice, maxPrice, official, freeShipping, negotiable).
  */
 export function BrowseFilters({ filters, categories, onChange, onCategory, className }) {
   const [price, setPrice] = useState({ min: filters.minPrice ?? '', max: filters.maxPrice ?? '' });
@@ -86,20 +86,21 @@ export function BrowseFilters({ filters, categories, onChange, onCategory, class
           ))}
         </div>
         <form noValidate onSubmit={(e) => { e.preventDefault(); onChange({ size: size.trim() || undefined }); }}>
-          <Input value={size} onChange={(e) => setSize(e.target.value)} onBlur={() => size.trim() !== (filters.size ?? '') && onChange({ size: size.trim() || undefined })} placeholder="Other size, e.g. 38 or 28/30" aria-label="Size" />
+          <Input name="size" value={size} onChange={(e) => setSize(e.target.value)} onBlur={() => size.trim() !== (filters.size ?? '') && onChange({ size: size.trim() || undefined })} placeholder="Other size, e.g. 38 or 28/30" aria-label="Size" />
         </form>
       </Group>
 
       <Group title="Price">
         <div className="grid grid-cols-2 gap-2">
-          <MoneyInput value={price.min} onChange={(v) => setPrice((p) => ({ ...p, min: v }))} placeholder="Min" aria-label="Minimum price" />
-          <MoneyInput value={price.max} onChange={(v) => setPrice((p) => ({ ...p, max: v }))} placeholder="Max" aria-label="Maximum price" />
+          <MoneyInput name="minPrice" value={price.min} onChange={(v) => setPrice((p) => ({ ...p, min: v }))} placeholder="Min" aria-label="Minimum price" />
+          <MoneyInput name="maxPrice" value={price.max} onChange={(v) => setPrice((p) => ({ ...p, max: v }))} placeholder="Max" aria-label="Maximum price" />
         </div>
         <Button variant="outline" size="sm" className="mt-3 w-full" onClick={applyPrice}>Apply price</Button>
       </Group>
 
       <Group title="More">
         <div className="space-y-4">
+          <Toggle checked={!!filters.official} onChange={(v) => onChange({ official: v ? 'true' : undefined })} label="✦ Owner Signature" description="Sold and shipped by the Spill the Bill team." />
           <Toggle checked={!!filters.freeShipping} onChange={(v) => onChange({ freeShipping: v ? 'true' : undefined })} label="Free shipping" description="The seller pays for delivery." />
           <Toggle checked={!!filters.negotiable} onChange={(v) => onChange({ negotiable: v ? 'true' : undefined })} label="Negotiable" description="Items where you can negotiate the price." />
         </div>

@@ -3,10 +3,13 @@ import { Modal } from '../../../shared/components/Modal';
 import { Button, Field, MoneyInput, Notice } from '../../../shared/ui';
 import { formatRupiah, formatWIB } from '../../../shared/lib/format';
 import { AlertTriangle } from 'lucide-react';
+import { TermsCheckbox } from '../../legal/TermsCheckbox';
+import { TERMS_VERSION } from '../../legal/meta';
+import { PasswordConfirmField } from '../../../shared/components/PasswordConfirmField';
 
 const BUCKET = {
   EARNINGS: { label: 'Earnings', help: 'Money from your completed sales.' },
-  REFUND: { label: 'Refund balance', help: 'Refunds from cancelled or returned purchases. Free to withdraw, no minimum.' },
+  REFUND: { label: 'Refund balance', help: 'Refunds from cancellations and approved claims. Free to withdraw.' },
 };
 
 /**
@@ -17,6 +20,8 @@ export function WithdrawModal({ isOpen, onClose, summary, initialBucket = 'EARNI
   const [amount, setAmount] = useState('');
   const [step, setStep] = useState('amount');
   const [touched, setTouched] = useState(false);
+  const [acceptedWithdrawal, setAcceptedWithdrawal] = useState(null);
+  const [password, setPassword] = useState('');
 
   useEffect(() => {
     if (isOpen) {
@@ -24,6 +29,8 @@ export function WithdrawModal({ isOpen, onClose, summary, initialBucket = 'EARNI
       setAmount('');
       setStep('amount');
       setTouched(false);
+      setAcceptedWithdrawal(null);
+      setPassword('');
     }
   }, [isOpen, initialBucket]);
 
@@ -36,12 +43,14 @@ export function WithdrawModal({ isOpen, onClose, summary, initialBucket = 'EARNI
   const net = n - fee;
   const payout = summary.payoutAccount;
   const onHold = !!payout?.holdUntil;
+  const withdrawalDetails = JSON.stringify([bucket, n, fee, payout?.bankName, payout?.accountNumberMasked, payout?.updatedAt]);
+  const acceptedTerms = withdrawalDetails === acceptedWithdrawal;
 
   let error = null;
   if (amount === '' || n <= 0) error = 'Enter an amount.';
   else if (n < minimum) error = `The minimum is ${formatRupiah(minimum)}.`;
   else if (n > balance) error = `Your available balance is ${formatRupiah(balance)}.`;
-  else if (net <= 0) error = `The amount must be more than the ${formatRupiah(fee)} fee.`;
+  else if (net <= 0) error = `The amount must be more than the ${formatRupiah(fee)} bank transfer fee.`;
 
   return (
     <Modal isOpen onClose={onClose} title="Withdraw to your bank" size="md" sheet>
@@ -85,16 +94,16 @@ export function WithdrawModal({ isOpen, onClose, summary, initialBucket = 'EARNI
           </div>
           <div className="rounded-2xl bg-dark-50 p-4 text-sm">
             <div className="flex justify-between"><span className="text-dark-500">Withdraw</span><span className="font-semibold">{formatRupiah(n)}</span></div>
-            <div className="flex justify-between"><span className="text-dark-500">Fee</span><span className="font-semibold">{fee ? `− ${formatRupiah(fee)}` : 'Free'}</span></div>
+            <div className="flex justify-between"><span className="text-dark-500">Bank transfer (BI-FAST)</span><span className="font-semibold">{fee ? `− ${formatRupiah(fee)}` : 'Free'}</span></div>
             <div className="mt-2 flex justify-between border-t-2 border-dark-200 pt-2"><span className="font-bold">You receive</span><span className="font-display text-lg font-extrabold">{formatRupiah(Math.max(0, net))}</span></div>
-            {bucket === 'EARNINGS' && <p className="mt-2 text-xs text-dark-500">Minimum {formatRupiah(minimum)} · fee {formatRupiah(fee)} per withdrawal.</p>}
+            {bucket === 'EARNINGS' && <p className="mt-2 text-xs text-dark-500">Minimum {formatRupiah(minimum)} · {formatRupiah(fee)} per withdrawal covers the BI-FAST bank transfer. Refund balance withdrawals are free.</p>}
           </div>
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={onClose}>Cancel</Button>
             <Button type="submit" disabled={!payout || onHold}>Continue</Button>
           </div>
         </form>
-      ) : (
+      ) : payout && (
         <div className="space-y-4 pb-2">
           <p className="text-sm text-dark-600">Please check the details. The amount is taken from your balance now and sent manually by Spill the Bill, usually within 1–2 business days.</p>
           <div className="rounded-2xl border-2 border-ink p-4 text-sm">
@@ -103,11 +112,16 @@ export function WithdrawModal({ isOpen, onClose, summary, initialBucket = 'EARNI
             <div className="flex justify-between"><span className="text-dark-500">Account</span><span className="font-semibold">{payout.accountNumberMasked}</span></div>
             <div className="flex justify-between"><span className="text-dark-500">Account holder</span><span className="font-semibold">{payout.accountHolder}</span></div>
             <div className="mt-2 flex justify-between border-t-2 border-dark-100 pt-2"><span className="text-dark-500">Deducted</span><span className="font-semibold">{formatRupiah(n)}</span></div>
+            {fee > 0 && <div className="flex justify-between"><span className="text-dark-500">Bank transfer (BI-FAST)</span><span className="font-semibold">− {formatRupiah(fee)}</span></div>}
             <div className="flex justify-between"><span className="font-bold">You receive</span><span className="font-display text-lg font-extrabold">{formatRupiah(net)}</span></div>
           </div>
+          <PasswordConfirmField value={password} onChange={setPassword} />
+          <TermsCheckbox checked={acceptedTerms} onChange={(checked) => setAcceptedWithdrawal(checked ? withdrawalDetails : null)} disabled={pending}>
+            I checked the amount, fee and destination and agree to the withdrawal rules in the
+          </TermsCheckbox>
           <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => setStep('amount')}>Back</Button>
-            <Button loading={pending} onClick={() => onSubmit({ bucket, amount: n })}>Confirm withdrawal</Button>
+            <Button variant="ghost" disabled={pending} onClick={() => { setAcceptedWithdrawal(null); setStep('amount'); }}>Back</Button>
+            <Button loading={pending} disabled={!acceptedTerms || onHold || !!error || !password} onClick={() => onSubmit({ bucket, amount: n, termsVersion: TERMS_VERSION, password })}>Confirm withdrawal</Button>
           </div>
         </div>
       )}

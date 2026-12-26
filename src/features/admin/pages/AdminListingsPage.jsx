@@ -143,7 +143,7 @@ export default function AdminListingsPage() {
         intro={takingDown && <>“{takingDown.name}” by @{takingDown.seller.username} will be hidden from the shop, its open negotiations closed and its reports marked as handled.</>}
         placeholder="e.g. Counterfeit branded item — not allowed on Spill the Bill."
         confirmLabel="Take down"
-        summary={takingDown && `The seller is notified with this reason and cannot edit or relist it unless you restore it.`}
+        summary={takingDown && `The seller is notified with this reason and cannot edit it or put it back on sale unless you restore it.`}
         loading={takeDown.isPending}
         onConfirm={(reason) => takeDown.mutate({ id: takingDown.id, reason })}
       />

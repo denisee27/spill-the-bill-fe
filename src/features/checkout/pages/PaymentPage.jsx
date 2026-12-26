@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { CheckCircle2, Clock, Package, PartyPopper, Truck, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Clock, Loader2, Package, PartyPopper, Truck, XCircle } from 'lucide-react';
 import { checkoutApi, errorMessage } from '../../../shared/api';
 import { Avatar, Button, Countdown, ErrorState, Notice, PageHeader, Price, DetailPageSkeleton } from '../../../shared/ui';
 import { ConfirmModal } from '../../../shared/components/ConfirmModal';
@@ -50,14 +50,16 @@ function PaidView({ checkout }) {
         <div className="bg-lime p-6 text-center">
           <PartyPopper size={40} className="mx-auto" />
           <h1 className="h-display mt-2 text-3xl">Paid! It’s yours.</h1>
-          <p className="mt-1 text-sm font-medium">{formatRupiah(checkout.total)} received {checkout.paidAt ? `on ${formatWIB(checkout.paidAt)}` : ''}</p>
+          <p className="mt-1 text-sm font-medium">
+            {formatRupiah(checkout.total)} {checkout.amountDue === 0 && checkout.balanceUsed > 0 ? 'paid from your balance' : 'received'} {checkout.paidAt ? `on ${formatWIB(checkout.paidAt)}` : ''}
+          </p>
         </div>
         <div className="p-5">
           <p className="label">What happens next</p>
           <ol className="space-y-3 text-sm">
-            <li className="flex gap-3"><Package size={18} className="mt-0.5 flex-shrink-0" /><span><strong>The seller{checkout.orders.length > 1 ? 's' : ''} pack{checkout.orders.length > 1 ? '' : 's'} your order</strong> and ship within 2 business days. If they don’t, you’re refunded automatically.</span></li>
+            <li className="flex gap-3"><Package size={18} className="mt-0.5 flex-shrink-0" /><span><strong>The seller{checkout.orders.length > 1 ? 's' : ''} pack{checkout.orders.length > 1 ? '' : 's'} your order</strong> and ship within 3 days. If they don’t, you’re refunded automatically.</span></li>
             <li className="flex gap-3"><Truck size={18} className="mt-0.5 flex-shrink-0" /><span><strong>Track the parcel</strong> on the order page once you get the tracking number.</span></li>
-            <li className="flex gap-3"><CheckCircle2 size={18} className="mt-0.5 flex-shrink-0" /><span><strong>Check your item and tap “Order received”.</strong> Only then is the seller paid. Record an unboxing video when you open it: if the item doesn’t match the listing, that video is your proof for a refund.</span></li>
+            <li className="flex gap-3"><CheckCircle2 size={18} className="mt-0.5 flex-shrink-0" /><span><strong>Check the item before confirming receipt.</strong> The seller is paid when the order completes. If something is wrong, open a refund claim and add evidence such as an unboxing video or photos.</span></li>
           </ol>
         </div>
       </div>
@@ -74,6 +76,7 @@ function PaidView({ checkout }) {
 export default function PaymentPage() {
   const { id } = useParams();
   const [params] = useSearchParams();
+  const from = params.get('from'); // set by /payment/success|pending|failed (Midtrans redirects)
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [confirmCancel, setConfirmCancel] = useState(false);
@@ -81,7 +84,8 @@ export default function PaymentPage() {
   const { data: checkout, isLoading, error, refetch } = useQuery({
     queryKey: ['checkout', id],
     queryFn: () => checkoutApi.get(id),
-    refetchInterval: (q) => (q.state.data?.status === 'PENDING_PAYMENT' ? 30_000 : false),
+    // Back from Midtrans with "success" but not settled yet: check more often for a short while.
+    refetchInterval: (q) => (q.state.data?.status === 'PENDING_PAYMENT' ? (from === 'success' ? 5_000 : 30_000) : false),
   });
 
   const cancel = useMutation({
@@ -116,6 +120,22 @@ export default function PaymentPage() {
         <div className="mx-auto max-w-2xl">
           <PageHeader title={pending ? 'Pay for your order' : 'Order not paid'} back="/orders" />
 
+          {pending && !expired && from === 'success' && (
+            <Notice tone="sky" icon={Loader2} title="Confirming your payment" className="mb-5">
+              If you already paid, this page updates by itself in a moment. No need to pay again.
+            </Notice>
+          )}
+          {pending && !expired && from === 'pending' && (
+            <Notice tone="amber" icon={Clock} title="Payment not finished yet" className="mb-5">
+              Nothing was charged. Scan the QR before the timer runs out to keep your items.
+            </Notice>
+          )}
+          {pending && !expired && from === 'failed' && (
+            <Notice tone="red" icon={AlertTriangle} title="Payment didn’t go through" className="mb-5">
+              Nothing was charged. You can try again below while your items are still reserved.
+            </Notice>
+          )}
+
           {pending && !expired && (
             <>
               <div className="mb-5 flex items-center gap-3 rounded-2xl border-2 border-ink bg-sun-soft p-4">
@@ -129,7 +149,7 @@ export default function PaymentPage() {
               </div>
               <MidtransPayCard
                 checkoutId={checkout.id}
-                total={checkout.total}
+                total={checkout.amountDue ?? checkout.total}
                 poll
                 hasOpenPayment={checkout.hasOpenPayment}
                 autoOpen={params.get('pay') === '1'}
@@ -157,6 +177,12 @@ export default function PaymentPage() {
               <div className="flex justify-between"><dt className="text-dark-500">Items</dt><dd className="font-semibold">{formatRupiah(checkout.itemsTotal)}</dd></div>
               <div className="flex justify-between"><dt className="text-dark-500">Shipping</dt><dd className="font-semibold">{formatRupiah(checkout.shippingTotal)}</dd></div>
               <div className="flex justify-between border-t-2 border-dark-100 pt-2"><dt className="font-bold">Total</dt><dd><Price amount={checkout.total} className="text-lg" /></dd></div>
+              {checkout.balanceUsed > 0 && (
+                <>
+                  <div className="flex justify-between text-emerald-700"><dt>Paid with balance</dt><dd className="font-semibold">−{formatRupiah(checkout.balanceUsed)}</dd></div>
+                  <div className="flex justify-between"><dt className="font-bold">QRIS</dt><dd className="font-semibold">{formatRupiah(checkout.amountDue)}</dd></div>
+                </>
+              )}
             </dl>
           </div>
 

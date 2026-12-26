@@ -14,5 +14,14 @@ export default defineConfig({
   },
   build: {
     chunkSizeWarningLimit: 900,
+    // .vite/manifest.json lets the backend add <link rel="modulepreload"> for the page's own
+    // chunk to the first HTML response, so it downloads alongside the main bundle.
+    manifest: true,
+    rollupOptions: {
+      output: {
+        // All icons in one small file instead of one request per icon per page.
+        manualChunks: (id) => (id.includes('/node_modules/lucide-react/') ? 'icons' : undefined),
+      },
+    },
   },
 });

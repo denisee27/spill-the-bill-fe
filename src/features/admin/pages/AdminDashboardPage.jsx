@@ -6,7 +6,8 @@ import clsx from 'clsx';
 import {
   ResponsiveContainer, ComposedChart, Area, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, LineChart, Line,
 } from 'recharts';
-import { Banknote, LifeBuoy, Flag, ShieldAlert, Wallet, Landmark, RotateCcw, TrendingUp, BadgePercent, CheckCircle2 } from 'lucide-react';
+import { Banknote, LifeBuoy, Flag, ShieldAlert, Wallet, Landmark, RotateCcw, TrendingUp, BadgePercent, CheckCircle2, Sparkles, PackageCheck } from 'lucide-react';
+import { OwnerBadge } from '../../owner/OwnerSignature';
 import { adminApi } from '../../../shared/api';
 import { PageHeader, ErrorState, Skeleton, StatusPill, Notice } from '../../../shared/ui';
 import { formatRupiah, formatDay } from '../../../shared/lib/format';
@@ -205,6 +206,23 @@ export default function AdminDashboardPage() {
             <StatTile label="Seller balances" icon={Wallet} value={formatRupiah(m.money.sellerBalances)} sub="Earnings not yet withdrawn" />
             <StatTile label="Buyer refund balances" icon={Wallet} value={formatRupiah(m.money.buyerRefundBalances)} sub="Refunds not yet withdrawn" />
           </div>
+
+          {/* Owner Signature: Spill the Bill's own sales, kept apart from marketplace numbers. */}
+          {m.ownerSales && (
+            <div className="owner-frame">
+              <div className="owner-soft rounded-[1.45rem] p-4">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <p className="flex items-center gap-2 font-display text-lg font-extrabold"><OwnerBadge /> Owner Signature sales</p>
+                  <Link to="/admin/owner" className="text-sm font-bold hover:underline">Open the shop</Link>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <StatTile label="Paid" icon={Sparkles} value={formatRupiah(m.ownerSales.paidVolume)} sub={`${m.ownerSales.paidOrders} orders · incl. ${formatRupiah(m.ownerSales.paidShipping)} shipping`} />
+                  <StatTile label="Completed" icon={CheckCircle2} value={formatRupiah(m.ownerSales.completedVolume)} sub={`${m.ownerSales.completedOrders} orders · no fee, stays in Midtrans`} />
+                  <StatTile label="To ship now" icon={PackageCheck} value={m.ownerSales.toShip} sub="Paid, not shipped yet" tone={m.ownerSales.toShip ? 'sun' : 'white'} to="/admin/owner" />
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Charts */}
           <div className="grid gap-6 xl:grid-cols-3">

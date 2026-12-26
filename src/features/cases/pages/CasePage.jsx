@@ -15,6 +15,7 @@ import { MediaThumbs } from '../components/MediaThumbs';
 import { AttachButton } from '../components/AttachButton';
 import { DecisionModal, ShipReturnModal } from '../components/CaseActionModals';
 import { PromisedListing } from '../components/PromisedListing';
+import { OwnerBadge } from '../../owner/OwnerSignature';
 
 const OPEN = ['OPEN', 'ESCALATED', 'AWAITING_RETURN', 'RETURN_SHIPPED'];
 const MAX_ATTACHMENTS = 6;
@@ -44,7 +45,7 @@ function Message({ m, c }) {
       <div className={clsx('max-w-[80%]', mine && 'items-end text-right')}>
         <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-dark-500" style={{ justifyContent: mine ? 'flex-end' : 'flex-start' }}>
           {name}
-          {isAdmin && <span className="pill bg-lilac text-ink">Mediator</span>}
+          {isAdmin && <span className="pill bg-lilac text-ink">Spill the Bill Support</span>}
         </p>
         <div className={clsx('inline-block rounded-3xl border-2 px-4 py-2.5 text-left text-sm', mine ? 'rounded-tr-md border-ink bg-ink text-white' : isAdmin ? 'rounded-tl-md border-lilac bg-lilac-soft' : 'rounded-tl-md border-dark-100 bg-white')}>
           <p className="whitespace-pre-wrap break-words">{m.body}</p>
@@ -158,9 +159,9 @@ export default function CasePage() {
   const orderLink = isBuyer ? `/orders/${c.order.id}` : `/sales/${c.order.id}`;
   const busy = decide.isPending || withdraw.isPending || received.isPending;
 
-  const sellerDecisionButtons = ['APPROVE', 'ACCEPT_RETURN', 'REFUND_NO_RETURN', 'DECLINE', 'REJECT'].filter((a) => actions.includes(a));
-  const LABEL = { APPROVE: 'Approve & refund', DECLINE: 'Decline', ACCEPT_RETURN: 'Accept return', REFUND_NO_RETURN: 'Refund without return', REJECT: 'Dispute with proof' };
-  const VARIANT = { APPROVE: 'primary', ACCEPT_RETURN: 'primary', REFUND_NO_RETURN: 'outline', DECLINE: 'ghost', REJECT: 'ghost' };
+  const sellerDecisionButtons = ['APPROVE', 'REFUND_NO_RETURN', 'DECLINE', 'REJECT'].filter((a) => actions.includes(a));
+  const LABEL = { APPROVE: 'Approve & refund', DECLINE: 'Decline', REFUND_NO_RETURN: 'Issue refund', REJECT: 'Reply with your side' };
+  const VARIANT = { APPROVE: 'primary', REFUND_NO_RETURN: 'primary', DECLINE: 'ghost', REJECT: 'ghost' };
 
   return (
     <div className="page max-w-3xl">
@@ -172,6 +173,11 @@ export default function CasePage() {
         subtitle={<>Order <Link to={orderLink} className="link">{c.order.code}</Link> · {reasonLabel(c.type, c.reason)}</>}
         actions={<StatusPill map={CASE_STATUS} status={c.status} className="text-xs" />}
       />
+      {c.order.seller?.isOfficial && (
+        <p className="mb-4 flex flex-wrap items-center gap-2 text-sm text-dark-700">
+          <OwnerBadge /> The seller is Spill the Bill. Spill the Bill Support reviews this request directly.
+        </p>
+      )}
 
       {/* Status + next steps */}
       <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_auto]">
@@ -198,7 +204,7 @@ export default function CasePage() {
               <p className="text-sm font-bold">Your decision</p>
               <div className="flex flex-wrap gap-2">
                 {sellerDecisionButtons.map((a) => (
-                  <Button key={a} variant={VARIANT[a]} disabled={busy} onClick={() => setDecision(a)} className={a === 'APPROVE' || a === 'ACCEPT_RETURN' ? 'flex-1' : ''}>
+                  <Button key={a} variant={VARIANT[a]} disabled={busy} onClick={() => setDecision(a)} className={a === 'APPROVE' || a === 'REFUND_NO_RETURN' ? 'flex-1' : ''}>
                     {LABEL[a]}
                   </Button>
                 ))}
@@ -219,7 +225,7 @@ export default function CasePage() {
                   const ok = await confirm({
                     variant: 'success',
                     title: 'Did the item arrive back?',
-                    message: `Confirming refunds the buyer ${formatRupiah(c.order.total)}${c.returnPostage ? ` plus ${formatRupiah(c.returnPostage)} return postage (taken from your earnings)` : ''}. This can’t be undone.`,
+                    message: `Confirming refunds the buyer ${formatRupiah(c.order.total)}${c.returnPostage ? ` plus ${formatRupiah(c.returnPostage)} return shipping cost (taken from your earnings)` : ''}. This can’t be undone.`,
                     confirmLabel: 'Yes, I received it',
                   });
                   if (ok) received.mutate({ received: true });
@@ -263,7 +269,7 @@ export default function CasePage() {
             rows={[
               ['Courier', c.returnCourier],
               ['Tracking number', c.returnTrackingNumber],
-              c.returnPostage ? ['Postage', formatRupiah(c.returnPostage)] : null,
+              c.returnPostage ? ['Shipping cost', formatRupiah(c.returnPostage)] : null,
               c.returnShippedAt && ['Shipped', formatWIB(c.returnShippedAt)],
               c.returnReceivedAt && ['Received by seller', formatWIB(c.returnReceivedAt)],
             ]}
@@ -305,7 +311,7 @@ export default function CasePage() {
       {/* Thread */}
       <section aria-label="Conversation" className="mb-4 rounded-3xl bg-cream p-4 sm:p-6">
         <p className="mb-4 text-xs font-semibold text-dark-500">
-          Conversation between buyer and seller{c.escalatedAt ? ', with Spill the Bill as mediator' : ''}. Keep it factual — the whole conversation is used if Spill the Bill has to decide.
+          Conversation between buyer and seller{c.escalatedAt ? ', with Spill the Bill Support stepping in' : ''}. Keep it factual — the whole conversation is used if Spill the Bill has to decide.
         </p>
         <ol className="space-y-4">
           {c.messages.map((m) => <Message key={m.id} m={m} c={c} />)}

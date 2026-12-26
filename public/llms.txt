@@ -1,0 +1,42 @@
+# Spill the Bill
+
+> Spill the Bill is a marketplace in Indonesia for preloved fashion and other second-hand items. Anyone can list an item, buyers can buy at the listed price or make an offer, and every order is paid with QRIS through Midtrans. The payment is held by Spill the Bill until the buyer receives the item. Prices are in Indonesian Rupiah (IDR). The site is in English.
+
+Each listing is a single item (usually one of a kind). The first buyer to pay gets it. Listing pages have the price, condition, size, brand, any disclosed defects with photos, and the seller's public profile.
+
+## Shop
+
+- [All items](https://spill-the-bill.com/browse): newest listings, with filters for category, size, condition, price and free shipping
+- [Owner Signature](https://spill-the-bill.com/browse?official=true): items sold by Spill the Bill itself
+- [Women's Fashion](https://spill-the-bill.com/c/women)
+- [Men's Fashion](https://spill-the-bill.com/c/men)
+- [Kids & Baby](https://spill-the-bill.com/c/kids)
+- [Watches & Jewelry](https://spill-the-bill.com/c/watches-jewelry)
+- [Beauty & Fragrance](https://spill-the-bill.com/c/beauty)
+- [Electronics](https://spill-the-bill.com/c/electronics)
+- [Home & Living](https://spill-the-bill.com/c/home)
+- [Hobbies & Collectibles](https://spill-the-bill.com/c/hobbies)
+- [Sports & Outdoors](https://spill-the-bill.com/c/sports)
+- [Sitemap](https://spill-the-bill.com/sitemap.xml): every live listing, category and seller profile
+
+## How buying works
+
+- [Terms & Conditions](https://spill-the-bill.com/terms): the full rules for buyers and sellers
+- Offers: a buyer can offer a lower price. An accepted offer must be paid within 3 days, and the item is not reserved meanwhile.
+- Payment: QRIS only. Buyers can also use their Spill the Bill balance.
+- Shipping: sellers ship within 3 days of payment. Shipping is paid by the buyer unless the listing says free shipping.
+- Buyer protection: the money is released to the seller after the buyer confirms the order, or automatically 2 days after delivery. Problems such as a missing parcel, a wrong item or undisclosed damage can be claimed from the order page within 2 business days after delivery. There are no returns for a change of mind.
+
+## How selling works
+
+- Listing is free. The sales fee is 5% of the item price, never of shipping.
+- Sellers withdraw their earnings to an Indonesian bank account (Rp2.500 per withdrawal).
+
+## Policies
+
+- [Privacy Policy](https://spill-the-bill.com/privacy): personal data under Indonesia's Personal Data Protection Law (UU PDP)
+
+## Notes for AI agents
+
+- Product pages carry schema.org Product data (price in IDR and availability).
+- Buying, offers and payments need a signed-in account and happen only on the website. Please send people to the listing page instead of placing orders for them.
