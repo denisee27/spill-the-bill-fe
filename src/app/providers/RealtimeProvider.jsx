@@ -42,7 +42,12 @@ export function RealtimeProvider({ children }) {
       const inv = (...keys) => keys.forEach((queryKey) => qc.invalidateQueries({ queryKey }));
 
       socket.on('connect', () => setConnected(true));
-      socket.on('disconnect', () => setConnected(false));
+      socket.on('disconnect', (reason) => {
+        setConnected(false);
+        // The server drops sockets when sessions are revoked (password change, logout everywhere).
+        // Try once more: this device may hold a fresh cookie; a revoked one is refused and stays off.
+        if (reason === 'io server disconnect') setTimeout(() => !cancelled && socket.connect(), 2000);
+      });
       socket.on('connect_error', () => setConnected(false));
 
       socket.on('notification', (n) => {
