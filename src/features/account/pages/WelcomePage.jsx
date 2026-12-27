@@ -97,7 +97,7 @@ export default function WelcomePage() {
               <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white"><Store size={22} /></span>
               <h3 className="mt-4 text-xl font-extrabold">Set up selling</h3>
               <p className="mt-1 flex-1 text-sm text-ink/80">Takes 2 minutes: phone, pickup address, bank account and couriers.</p>
-              <span className="mt-4 inline-flex items-center gap-1 text-sm font-bold">Let's go <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" /></span>
+              <span className="mt-4 inline-flex items-center gap-1 text-sm font-bold">Let&apos;s go <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" /></span>
             </Link>
           </div>
         </div>

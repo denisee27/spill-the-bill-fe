@@ -167,7 +167,7 @@ export function AdminEventsPage() {
       if (bannerFile) fd.append('banner', bannerFile);
       return editing ? updateEvent(editing.id, fd) : createEvent(fd);
     },
-    onSuccess: (res) => {
+    onSuccess: () => {
       toast.success(editing ? 'Event updated!' : 'Event created!');
       queryClient.invalidateQueries({ queryKey: ['admin-events'] });
       if (editing) {

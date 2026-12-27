@@ -7,7 +7,7 @@ import Button from '../../../shared/components/Button';
 import Input from '../../../shared/components/Input';
 import LoadingSpinner from '../../../shared/components/LoadingSpinner';
 import EmptyState from '../../../shared/components/EmptyState';
-import { formatCurrency, formatDate } from '../../../shared/utils/format';
+import { formatDate } from '../../../shared/utils/format';
 
 async function getMemberSettings() {
   const res = await api.get('/members/settings');
