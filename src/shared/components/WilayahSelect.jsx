@@ -33,6 +33,8 @@ export function WilayahSelect({ onChange, showDistrict = true, showVillage = tru
     const district = districts.find((d) => d.id === selectedDistrict) ?? null;
     const village  = villages.find((v) => v.id === selectedVillage)   ?? null;
     onChange?.({ province, regency, district, village });
+    // Sengaja hanya saat pilihan berubah; onChange dari induk sering dibuat ulang tiap render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedProvince, selectedRegency, selectedDistrict, selectedVillage]);
 
   return (

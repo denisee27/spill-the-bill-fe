@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import toast from 'react-hot-toast';
@@ -26,7 +26,7 @@ export function AdminWhatsappPage() {
     queryFn: getWhatsappSettings,
   });
 
-  const settings = data?.data || data?.settings || data || {};
+  const settings = useMemo(() => data?.data || data?.settings || data || {}, [data]);
 
   const {
     register,

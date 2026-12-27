@@ -15,6 +15,7 @@ module.exports = {
     'react/prop-types': 'off',
     // React 18 meneruskan atribut huruf kecil ini ke DOM; versi camelCase memicu peringatan.
     'react/no-unknown-property': ['error', { ignore: ['fetchpriority'] }],
-    'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
+    // Hanya petunjuk HMR saat dev. Proyek ini sengaja menaruh hook/konstanta bersama provider & komponennya.
+    'react-refresh/only-export-components': 'off',
   },
 }
