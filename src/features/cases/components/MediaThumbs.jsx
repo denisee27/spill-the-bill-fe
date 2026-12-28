@@ -12,7 +12,6 @@ function VideoModal({ src, onClose }) {
       <button type="button" aria-label="Close video" onClick={onClose} className="absolute right-4 top-4 rounded-full bg-white/10 p-2 text-white hover:bg-white/20">
         <X size={22} />
       </button>
-      {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
       <video src={src} controls autoPlay playsInline className="max-h-[85vh] max-w-full rounded-2xl" />
     </div>,
     document.body

@@ -1,13 +1,13 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import toast from 'react-hot-toast';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import api from '../../../shared/services/api';
 import Button from '../../../shared/components/Button';
 import Input from '../../../shared/components/Input';
 import LoadingSpinner from '../../../shared/components/LoadingSpinner';
 import EmptyState from '../../../shared/components/EmptyState';
-import { formatCurrency, formatDate } from '../../../shared/utils/format';
+import { formatDate } from '../../../shared/utils/format';
 
 async function getMemberSettings() {
   const res = await api.get('/members/settings');
@@ -37,7 +37,7 @@ export function AdminMembersPage() {
     queryFn: getMembers,
   });
 
-  const settings = settingsData?.data ?? {};
+  const settings = useMemo(() => settingsData?.data ?? {}, [settingsData]);
   const members = membersData?.data?.users ?? membersData?.users ?? [];
 
   const {

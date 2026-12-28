@@ -76,7 +76,7 @@ export function AdminEventsPage() {
     staleTime: 0,
   });
   const eventDetail = eventDetailData?.data ?? eventDetailData ?? null;
-  const currentEventProducts = eventDetail?.products ?? [];
+  const currentEventProducts = useMemo(() => eventDetail?.products ?? [], [eventDetail]);
 
   // --- All products (for add dropdown) ---
   const { data: allProductsData, isLoading: allProductsLoading } = useQuery({
@@ -85,7 +85,10 @@ export function AdminEventsPage() {
     enabled: !!editing?.id && modalOpen && activeTab === 'products',
     staleTime: 10_000,
   });
-  const allProducts = allProductsData?.data?.products ?? allProductsData?.products ?? [];
+  const allProducts = useMemo(
+    () => allProductsData?.data?.products ?? allProductsData?.products ?? [],
+    [allProductsData]
+  );
 
   const currentProductIds = useMemo(
     () => new Set(currentEventProducts.map((ep) => ep.productId ?? ep.product?.id ?? ep.id)),
@@ -167,7 +170,7 @@ export function AdminEventsPage() {
       if (bannerFile) fd.append('banner', bannerFile);
       return editing ? updateEvent(editing.id, fd) : createEvent(fd);
     },
-    onSuccess: (res) => {
+    onSuccess: () => {
       toast.success(editing ? 'Event updated!' : 'Event created!');
       queryClient.invalidateQueries({ queryKey: ['admin-events'] });
       if (editing) {

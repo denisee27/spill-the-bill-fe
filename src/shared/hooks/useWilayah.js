@@ -28,6 +28,8 @@ export const useWilayah = (initialValue = {}) => {
       })
       .catch(() => {})
       .finally(() => setLoading((l) => ({ ...l, provinces: false })));
+    // initialValue hanya dipakai sekali saat daftar pertama dimuat (mode edit).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -51,6 +53,7 @@ export const useWilayah = (initialValue = {}) => {
       })
       .catch(() => setRegencies([]))
       .finally(() => setLoading((l) => ({ ...l, regencies: false })));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- initialValue cukup dibaca saat kaskade awal.
   }, [selectedProvince]);
 
   useEffect(() => {
@@ -72,6 +75,7 @@ export const useWilayah = (initialValue = {}) => {
       })
       .catch(() => setDistricts([]))
       .finally(() => setLoading((l) => ({ ...l, districts: false })));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- initialValue cukup dibaca saat kaskade awal.
   }, [selectedRegency]);
 
   useEffect(() => {
@@ -90,6 +94,7 @@ export const useWilayah = (initialValue = {}) => {
       })
       .catch(() => setVillages([]))
       .finally(() => setLoading((l) => ({ ...l, villages: false })));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- initialValue cukup dibaca saat kaskade awal.
   }, [selectedDistrict]);
 
   const reset = () => {
